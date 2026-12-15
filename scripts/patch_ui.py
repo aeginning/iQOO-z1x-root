@@ -184,8 +184,10 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout rootCard = card();
         rootCard.addView(label("临时 Root"));
-        mRootState = uiText("等待 Shizuku 授权", 15, TXT_DIM, false);
+        mRootState = uiText("更改方案", 14, ACCENT2, true);
         mRootState.setPadding(0, dp(8), 0, dp(16));
+        mRootState.setOnClickListener(v -> onChipClick());
+        mRootState.setClickable(true);
         rootCard.addView(mRootState);
         mStart = new Button(this);
         mStart.setText(tr("开始提权"));
@@ -623,8 +625,7 @@ new_method = r'''    private View buildUi() {
                 : "未识别到 Shizuku 或无线调试授权");
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mRootState != null) {
-            mRootState.setText(shizukuGranted ? "已识别 Shizuku 权限，可以开始提权"
-                    : "未识别到 Shizuku 授权，暂不能开始提权");
+
         }
         if (mShizukuStatusValue != null) {
             mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
@@ -1439,8 +1440,7 @@ state_old = """            mStateLine.setText(s);
 state_new = """            mStateLine.setText(s);
             mStateLine.setTextColor(color);
             if (mRootState != null) {
-                mRootState.setText(s);
-                mRootState.setTextColor(color);
+
             }"""
 if s.count(state_old) != 1:
     raise SystemExit("Could not locate setState body")
