@@ -1162,14 +1162,9 @@ s = s[:start] + new_method + helpers + s[end:]
 
 # Use a Shizuku-style guided wireless debugging flow without manual code entry.
 pair_method_old = """    private void doPair() {
-        final String port = PairCodeListener.lastPort == null ? "" : PairCodeListener.lastPort.trim();
-        final String code = PairCodeListener.lastCode == null ? "" : PairCodeListener.lastCode.trim();
-        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
-            say("系统配对通知中未检测到有效端口，请重新点按“使用配对码配对设备”"); return;
-        }
-        if (!code.matches("[0-9]{6}")) {
-            say("系统配对通知中未检测到六位配对码，请检查通知读取权限"); return;
-        }
+        final String port = mPairPort.getText().toString().trim();
+        final String code = mPairCode.getText().toString().trim();
+        if (port.isEmpty() || code.isEmpty()) { say("请填配对端口和 6 位码"); return; }
         mPairSucceeded = false;
         say("— 无线配对 —");
         new Thread(() -> {
@@ -1195,13 +1190,13 @@ pair_method_old = """    private void doPair() {
         }, "pair").start();
     }"""
 pair_method_new = """    private void doPair() {
-        final String port = mPairPort.getText().toString().trim();
-        final String code = mPairCode.getText().toString().trim();
+        final String port = PairCodeListener.lastPort == null ? "" : PairCodeListener.lastPort.trim();
+        final String code = PairCodeListener.lastCode == null ? "" : PairCodeListener.lastCode.trim();
         if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
-            toast("配对端口必须是 1–65535 的数字"); return;
+            say("系统配对通知中未检测到有效端口，请重新点按“使用配对码配对设备”"); return;
         }
         if (!code.matches("[0-9]{6}")) {
-            toast("配对码必须为 6 位数字"); return;
+            say("系统配对通知中未检测到六位配对码，请检查通知读取权限"); return;
         }
         say("— 无线调试配对 —");
         new Thread(() -> {
@@ -1213,6 +1208,7 @@ pair_method_new = """    private void doPair() {
             say(paired ? "无线调试配对成功" : "配对失败：" + out);
         }, "pair").start();
     }"""
+
 
 pair_method_start = s.find("    private void doPair() {")
 pair_method_end = s.find("    private void runCmd() {", pair_method_start)
