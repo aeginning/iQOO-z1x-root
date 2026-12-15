@@ -192,20 +192,11 @@ new_method = r'''    private View buildUi() {
         mCmd.setPadding(dp(14), dp(12), dp(14), dp(12));
         mCmd.setBackground(round(0xFF171A1F, 14));
         terminal.addView(mCmd, new LinearLayout.LayoutParams(-1, dp(50)));
-        LinearLayout terminalActions = new LinearLayout(this);
-        terminalActions.setGravity(Gravity.CENTER_VERTICAL);
-        terminalActions.setPadding(0, dp(10), 0, 0);
-        mRootSw = new android.widget.CheckBox(this);
-        mRootSw.setText(tr("使用 Root 权限"));
-        mRootSw.setTextSize(12);
-        mRootSw.setTextColor(TXT_DIM);
-        mRootSw.setChecked(false);
-        mRootSw.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        terminalActions.addView(mRootSw, new LinearLayout.LayoutParams(0, -2, 1f));
         mRunBtn = smallBtn("执行命令");
         mRunBtn.setOnClickListener(v -> runCmd());
-        terminalActions.addView(mRunBtn, new LinearLayout.LayoutParams(dp(112), dp(44)));
-        terminal.addView(terminalActions);
+        LinearLayout.LayoutParams runButtonLp = new LinearLayout.LayoutParams(-1, dp(46));
+        runButtonLp.topMargin = dp(10);
+        terminal.addView(mRunBtn, runButtonLp);
         rootPage.addView(terminal, cardLp());
 
         LinearLayout modulePage = new LinearLayout(this);
@@ -1397,8 +1388,8 @@ if s.count("private View buildUi()") != 1 or s.count("private LinearLayout card(
     raise SystemExit("UI method boundary check failed")
 if s.count("private void selectPage(int index)") != 1:
     raise SystemExit("Navigation method was not inserted")
-if s.count("mRootSw.setChecked(false);") != 1:
-    raise SystemExit("Root-default safety check failed")
+if "使用 Root 权限" in s or "mRootSw = new android.widget.CheckBox(this);" in s:
+    raise SystemExit("Terminal Root checkbox removal check failed")
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
 path.write_text(s, encoding="utf-8")
