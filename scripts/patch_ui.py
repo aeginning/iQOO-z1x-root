@@ -524,13 +524,32 @@ new_method = r'''    private View buildUi() {
     private void animatePageIn(View page) {
         if (page == null) return;
         page.animate().cancel();
-        page.setAlpha(0f);
-        page.setTranslationY(dp(10));
         page.setVisibility(View.VISIBLE);
-        page.animate().alpha(1f).translationY(0f)
-                .setDuration(220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+        page.setAlpha(0f);
+        page.setScaleX(0.985f);
+        page.setScaleY(0.985f);
+        page.setTranslationY(dp(18));
+        page.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setDuration(280)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f))
                 .start();
+    }
+
+    private void animatePageOut(final View page, final int pageIndex) {
+        if (page == null) return;
+        page.animate().cancel();
+        page.animate().alpha(0f).scaleX(0.99f).scaleY(0.99f)
+                .translationY(-dp(5)).setDuration(120)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(() -> {
+                    if (mSelectedPage != pageIndex) {
+                        page.setVisibility(View.GONE);
+                        page.setAlpha(1f);
+                        page.setScaleX(1f);
+                        page.setScaleY(1f);
+                        page.setTranslationY(0f);
+                    }
+                }).start();
     }
 
     private void selectPage(int index) {
@@ -541,19 +560,32 @@ new_method = r'''    private View buildUi() {
         if (mThemePage != null) {
             mThemePage.animate().cancel();
             mThemePage.setVisibility(View.GONE);
+            mThemePage.setAlpha(1f);
+            mThemePage.setScaleX(1f);
+            mThemePage.setScaleY(1f);
+            mThemePage.setTranslationY(0f);
         }
         if (mNavigation != null) mNavigation.setVisibility(View.VISIBLE);
         for (int i = 0; i < mPages.length; i++) {
             if (i != index) {
-                mPages[i].animate().cancel();
-                mPages[i].setVisibility(View.GONE);
-                mPages[i].setAlpha(1f);
-                mPages[i].setTranslationY(0f);
+                if (mPages[i].getVisibility() == View.VISIBLE) {
+                    animatePageOut(mPages[i], i);
+                } else {
+                    mPages[i].animate().cancel();
+                    mPages[i].setAlpha(1f);
+                    mPages[i].setScaleX(1f);
+                    mPages[i].setScaleY(1f);
+                    mPages[i].setTranslationY(0f);
+                }
             }
             mNavItems[i].animate().cancel();
             mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
-            mNavItems[i].animate().scaleX(i == index ? 1f : 0.97f)
-                    .scaleY(i == index ? 1f : 0.97f).setDuration(160).start();
+            mNavItems[i].animate().scaleX(i == index ? 1.04f : 1f)
+                    .scaleY(i == index ? 1.04f : 1f)
+                    .translationY(i == index ? -dp(2) : 0f)
+                    .setDuration(210)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.15f))
+                    .start();
             mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
             mNavLabels[i].setVisibility(mShowAllNavLabels || i == index ? View.VISIBLE : View.GONE);
             mNavLabels[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
@@ -1192,11 +1224,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void openThemePage() {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", true).apply();
-        if (mPages != null) for (View page : mPages) {
-            page.animate().cancel();
-            page.setVisibility(View.GONE);
-            page.setAlpha(1f);
-            page.setTranslationY(0f);
+        if (mPages != null) for (int i = 0; i < mPages.length; i++) {
+            if (mPages[i].getVisibility() == View.VISIBLE) animatePageOut(mPages[i], i);
         }
         if (mNavigation != null) mNavigation.setVisibility(View.GONE);
         if (mThemePage != null) animatePageIn(mThemePage);
@@ -1208,6 +1237,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             mThemePage.animate().cancel();
             mThemePage.setVisibility(View.GONE);
             mThemePage.setAlpha(1f);
+            mThemePage.setScaleX(1f);
+            mThemePage.setScaleY(1f);
             mThemePage.setTranslationY(0f);
         }
         selectPage(3);
