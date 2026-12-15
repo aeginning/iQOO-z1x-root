@@ -1450,7 +1450,9 @@ if s.count("private View buildUi()") != 1 or s.count("private LinearLayout card(
     raise SystemExit("UI method boundary check failed")
 if s.count("private void selectPage(int index)") != 1:
     raise SystemExit("Navigation method was not inserted")
-if "使用 Root 权限" in s or "mRootSw = new android.widget.CheckBox(this);" in s:
+# Validate only the replacement terminal UI. The phrase also exists in the
+# language table, and mRootSw is intentionally retained for the Settings page.
+if "使用 Root 权限" in new_method or "mRootSw = new android.widget.CheckBox(this);" in new_method:
     raise SystemExit("Terminal Root checkbox removal check failed")
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
