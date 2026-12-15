@@ -16,6 +16,7 @@ replacement = r"""
     private static final String PAIR_CODE_KEY = "submitted_code";
     private static final int PAIR_NOTIFICATION_ID = 7106;
     private static final String PAIR_CHANNEL_ID = "wireless_pair_code";
+    private volatile boolean mAdbRefreshRunning;
 
     private void grabPair() { startPairFlow(); }
 
@@ -104,11 +105,49 @@ replacement = r"""
     private void consumeSubmittedPairCode() {
         android.content.SharedPreferences prefs = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE);
         String code = prefs.getString(PAIR_CODE_KEY, null);
-        if (code == null) return;
+        if (code == null) {
+            refreshAdbShellConnection();
+            return;
+        }
         prefs.edit().remove(PAIR_CODE_KEY).apply();
         if (!code.matches("[0-9]{6}")) { say("配对码格式不正确，请输入系统显示的六位数字"); return; }
         say("已收到配对码，正在发现无线调试配对端口");
         doPair(code);
+    }
+
+    private void refreshAdbShellConnection() {
+        if (mAdbRefreshRunning) return;
+        mAdbRefreshRunning = true;
+        new Thread(() -> {
+            String endpoint = "";
+            boolean ready = false;
+            try {
+                localAdbFile();
+                String mdns = runPairCommand("/data/local/tmp/adb mdns services");
+                String found = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
+                if (found != null) {
+                    String connected = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(found));
+                    if (adbCommandSucceeded(connected)) {
+                        String identity = runAdbWithExitCode("/data/local/tmp/adb -s " +
+                                shellQuote(found) + " shell id");
+                        ready = adbCommandSucceeded(identity) && identity.contains("uid=2000");
+                        if (ready) endpoint = found;
+                    }
+                }
+            } catch (Throwable t) {
+                say("恢复无线调试 Shell 通道失败：" + t);
+            } finally {
+                final String verifiedEndpoint = endpoint;
+                final boolean verified = ready;
+                mUI.post(() -> {
+                    mAdbEndpoint = verifiedEndpoint;
+                    mAdbShellReady = verified;
+                    refreshExecutionSchemePicker();
+                    refreshPermissionStatus();
+                });
+                mAdbRefreshRunning = false;
+            }
+        }, "adb-reconnect").start();
     }
 
     private String discoverMdnsEndpoint(String service) {
