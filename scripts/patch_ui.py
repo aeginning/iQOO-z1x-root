@@ -87,7 +87,50 @@ notice_method = r'''    private void showRiskNotice() {
     }
 
 '''
-notice_anchor = "    private View buildUi() {"
+notice_anchor = "    private void showElevationConfirmation(Runnable onConfirm) {
+        android.widget.TextView body = new android.widget.TextView(this);
+        body.setText("即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\n\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
+        body.setTextSize(14);
+        body.setTextColor(TXT);
+        body.setLineSpacing(dp(4), 1.0f);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("提权前风险确认")
+                .setView(scroll)
+                .setPositiveButton("确定", null)
+                .setNegativeButton("取消", (d, which) -> { })
+                .setCancelable(false)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            android.widget.Button confirm = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            confirm.setEnabled(false);
+            confirm.setText("请阅读 3 秒");
+            final int[] remaining = {3};
+            android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+            Runnable countdown = new Runnable() {
+                @Override public void run() {
+                    if (!dialog.isShowing()) return;
+                    remaining[0]--;
+                    if (remaining[0] <= 0) {
+                        confirm.setText("确定");
+                        confirm.setEnabled(true);
+                    } else {
+                        confirm.setText("请阅读 " + remaining[0] + " 秒");
+                        handler.postDelayed(this, 1000);
+                    }
+                }
+            };
+            handler.postDelayed(countdown, 1000);
+            confirm.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (onConfirm != null) onConfirm.run();
+            });
+        });
+        dialog.show();
+    }
+
+    private View buildUi() {"
 if s.count(notice_anchor) != 1:
     raise SystemExit("Could not locate buildUi for risk notice method")
 s = s.replace(notice_anchor, notice_method + notice_anchor, 1)
@@ -95,7 +138,7 @@ create_match = re.search(r"(?m)^(\s*)setContentView\([^;]+;\s*$", s)
 if create_match is None:
     raise SystemExit("Could not locate setContentView to display risk notice")
 create_line = create_match.group(0)
-if "showRiskNotice()" not in s:
+if "showRiskNotice();" not in s:
     s = s.replace(create_line, create_line + "\n" + create_match.group(1) + "showRiskNotice();", 1)
 
 field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private volatile String mAdbEndpoint = "";\n    private File mAdbBinary;
@@ -266,7 +309,7 @@ new_method = r'''    private View buildUi() {
         mStart.setBackground(round(ACCENT, 24));
         mStart.setOnClickListener(v -> {
             if (mRebootPending) { cancelReboot(); return; }
-            onRun();
+            showElevationConfirmation(() -> onRun());
         });
         rootCard.addView(mStart, new LinearLayout.LayoutParams(-1, dp(52)));
         rootPage.addView(rootCard, cardLp());
