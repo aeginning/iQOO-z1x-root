@@ -85,7 +85,7 @@ notice_method = r'''    private void showRiskNotice() {
         scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, dp(380)));
         new android.app.AlertDialog.Builder(this)
                 .setTitle("临时Root工具风险提示与使用须知")
-                .setView(scroll, dp(8), dp(4), dp(8), dp(4))
+                .setView(scroll)
                 .setPositiveButton("我已阅读并理解，继续使用", (dialog, which) -> { })
                 .setNegativeButton("退出应用", (dialog, which) -> finish())
                 .setCancelable(false)
