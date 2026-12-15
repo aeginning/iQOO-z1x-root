@@ -939,6 +939,12 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         }
     }
 
+    private boolean isShellUid(String identity) {
+        return identity != null && java.util.regex.Pattern
+                .compile("(?m)(?:^|\\\\s)uid=2000(?:\\\\(|\\\\s|$)")
+                .matcher(identity).find();
+    }
+
     private String adbExec(String... args) {
         StringBuilder output = new StringBuilder();
         try {
@@ -958,6 +964,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 }
             }
             int code = process.waitFor();
+            output.append("__ADB_EXIT_CODE__:").append(code).append('\\n');
             if (code != 0) say("ADB 退出码：" + code);
         } catch (Throwable t) {
             output.append("ADB 执行失败：").append(t);
@@ -1614,7 +1621,7 @@ run_gate_new = """            if (mExecutionScheme == 0) {
                     return;
                 }
                 String identity = adbExec("-s", mAdbEndpoint, "shell", "id");
-                if (!identity.contains("uid=2000")) {
+                if (!adbCommandSucceeded(identity) || !isShellUid(identity)) {
                     mAdbShellReady = false;
                     mAdbEndpoint = "";
                     mUI.post(this::refreshExecutionSchemePicker);
