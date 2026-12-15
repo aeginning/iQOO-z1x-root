@@ -244,29 +244,27 @@ new_method = r'''    private View buildUi() {
         Button pairButton = smallBtn("开始配对");
         pairButton.setOnClickListener(v -> startPairFlow());
         pairing.addView(pairButton, new LinearLayout.LayoutParams(-1, dp(48)));
-        TextView pairStatus = uiText("首次使用请先授予本应用通知读取权限。", 11, TXT_DIM, false);
+        TextView pairStatus = uiText("如未收到配对码通知，可点击下方按钮打开本应用通知设置。", 11, TXT_DIM, false);
         pairStatus.setPadding(0, dp(9), 0, 0);
         pairing.addView(pairStatus);
-        Button notificationSettings = smallBtn("授予通知读取权限");
+        Button notificationSettings = smallBtn("打开通知");
         notificationSettings.setOnClickListener(v -> {
-            try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
-            catch (Throwable t) { toast("无法打开通知读取设置"); }
+            try {
+                android.content.Intent intent = new android.content.Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+                intent.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+                intent.putExtra("app_package", getPackageName());
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            } catch (Throwable t) {
+                try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + getPackageName()))); }
+                catch (Throwable ignored) { toast("无法打开本应用通知设置"); }
+            }
         });
         LinearLayout.LayoutParams notificationLp = new LinearLayout.LayoutParams(-1, dp(44));
         notificationLp.topMargin = dp(8);
         pairing.addView(notificationSettings, notificationLp);
         modulePage.addView(pairing, cardLp());
-
-        LinearLayout launchCard = card();
-        launchCard.addView(label("启动临时 Root"));
-        TextView launchDesc = uiText("完成配对后，返回终端页面并点按“开始提权”。每次设备重新启动后，都需要重新执行无线调试启动步骤。", 12, TXT_DIM, false);
-        launchDesc.setPadding(0, dp(6), 0, dp(12));
-        launchDesc.setLineSpacing(dp(3), 1f);
-        launchCard.addView(launchDesc);
-        Button launchButton = smallBtn("前往终端");
-        launchButton.setOnClickListener(v -> selectPage(1));
-        launchCard.addView(launchButton, new LinearLayout.LayoutParams(-1, dp(48)));
-        modulePage.addView(launchCard, cardLp());
 
         // Keep an in-memory log buffer for diagnostic copy actions without a
         // separate tools/log panel on the wireless-debugging page.
