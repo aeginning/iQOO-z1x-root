@@ -9,13 +9,13 @@ s = path.read_text(encoding="utf-8")
 
 # Match the dark Material surface palette used by the supplied SukiSU Nova screenshots.
 palette = {
-    "private static final int BG       = 0xFF101116;": "private static final int BG       = 0xFF171A1F;",
-    "private static final int CARD     = 0xFF1D2028;": "private static final int CARD     = 0xFF292C35;",
-    "private static final int CARD2    = 0xFF292D38;": "private static final int CARD2    = 0xFF343B4B;",
-    "private static final int TXT      = 0xFFE4E1EA;": "private static final int TXT      = 0xFFE7E9EF;",
-    "private static final int TXT_DIM  = 0xFFB8B4C2;": "private static final int TXT_DIM  = 0xFFB4B9C5;",
-    "private static final int ACCENT   = 0xFFD0BCFF;": "private static final int ACCENT   = 0xFFBECDF4;",
-    "private static final int ACCENT2  = 0xFFB9C7FF;": "private static final int ACCENT2  = 0xFFD1DCF7;",
+    "private static final int BG       = 0xFF101116;": "private static int BG       = 0xFF171A1F;",
+    "private static final int CARD     = 0xFF1D2028;": "private static int CARD     = 0xFF292C35;",
+    "private static final int CARD2    = 0xFF292D38;": "private static int CARD2    = 0xFF343B4B;",
+    "private static final int TXT      = 0xFFE4E1EA;": "private static int TXT      = 0xFFE7E9EF;",
+    "private static final int TXT_DIM  = 0xFFB8B4C2;": "private static int TXT_DIM  = 0xFFB4B9C5;",
+    "private static final int ACCENT   = 0xFFD0BCFF;": "private static int ACCENT   = 0xFFBECDF4;",
+    "private static final int ACCENT2  = 0xFFB9C7FF;": "private static int ACCENT2  = 0xFFD1DCF7;",
 }
 for old, new in palette.items():
     count = s.count(old)
@@ -23,12 +23,25 @@ for old, new in palette.items():
         raise SystemExit(f"Expected exactly one palette match, got {count}: {old}")
     s = s.replace(old, new, 1)
 
+on_create_old = "        super.onCreate(b);\\n        try {"
+if s.count(on_create_old) != 1:
+    raise SystemExit("Could not locate onCreate for appearance initialization")
+s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\\n        try {", 1)
+
 field_old = "private TextView mLog, mStateLine, mChip;"
 field_new = """private TextView mLog, mStateLine, mChip, mRootState;
     private View[] mPages;
     private LinearLayout[] mNavItems;
     private TextView[] mNavIcons, mNavLabels;
-    private int mSelectedPage;"""
+    private int mSelectedPage;
+    private View mThemePage;
+    private LinearLayout mNavigation, mThemeContentHost;
+    private LinearLayout[] mThemeCategoryTiles;
+    private int mThemeMode, mThemeColor, mPaletteStyle, mBackgroundStyle;
+    private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mThemeCategory;
+    private float mTextScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
+    private boolean mFloatingNavigation = true, mShowAllNavLabels;
+    private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
 if s.count(field_old) != 1:
     raise SystemExit("Could not locate UI state fields")
 s = s.replace(field_old, field_new, 1)
@@ -300,34 +313,59 @@ new_method = r'''    private View buildUi() {
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
         settings.setPadding(dp(16), dp(12), dp(16), dp(108));
-        addPageTitle(settings, "设置");
+        addPageTitle(settings, "关于应用");
 
-        LinearLayout languagePrefs = new LinearLayout(this);
-        languagePrefs.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(languagePrefs, "文", "语言 / Language",
+        LinearLayout aboutHeader = card();
+        aboutHeader.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout appIdentity = new LinearLayout(this);
+        appIdentity.setGravity(Gravity.CENTER_VERTICAL);
+        TextView appMark = uiText("◈", 30, ACCENT2, true);
+        appMark.setGravity(Gravity.CENTER);
+        appMark.setBackground(round(CARD2, 18));
+        appIdentity.addView(appMark, new LinearLayout.LayoutParams(dp(58), dp(58)));
+        LinearLayout identityText = new LinearLayout(this);
+        identityText.setOrientation(LinearLayout.VERTICAL);
+        identityText.setPadding(dp(14), 0, 0, 0);
+        identityText.addView(uiText("临时 Root 工具", 20, TXT, true));
+        identityText.addView(uiText("设备提权与无线调试辅助", 12, TXT_DIM, false));
+        appIdentity.addView(identityText, new LinearLayout.LayoutParams(0, -2, 1f));
+        aboutHeader.addView(appIdentity);
+        settings.addView(aboutHeader, cardLp());
+
+        LinearLayout appearancePrefs = new LinearLayout(this);
+        appearancePrefs.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(appearancePrefs, "文", "语言 / Language",
                 (isEnglish() ? "Current: English · Tap to change language" : "当前：简体中文 · 点击切换界面语言"),
-                "›", true, true, v -> chooseLanguage());
-        settings.addView(languagePrefs, cardLp());
+                "›", true, false, v -> chooseLanguage());
+        addMenuRow(appearancePrefs, "◉", "主题设置", "颜色、背景、卡片与导航外观", "›", false, true,
+                v -> openThemePage());
+        settings.addView(appearancePrefs, cardLp());
 
-        LinearLayout securityPrefs = new LinearLayout(this);
-        securityPrefs.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(securityPrefs, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
+        LinearLayout appPermissions = new LinearLayout(this);
+        appPermissions.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(appPermissions, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
                 v -> onChipClick());
-        addMenuRow(securityPrefs, "▧", "通知读取", "用于自动读取无线调试配对码", "›", false, false,
+        addMenuRow(appPermissions, "▧", "通知读取", "用于自动读取无线调试配对码", "›", false, false,
                 v -> {
                     try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
                     catch (Throwable t) { toast("无法打开通知读取设置"); }
                 });
-        addRootSwitchRow(securityPrefs);
-        settings.addView(securityPrefs, cardLp());
+        addRootSwitchRow(appPermissions);
+        settings.addView(appPermissions, cardLp());
+
+        LinearLayout appInfo = card();
+        appInfo.setPadding(dp(16), dp(4), dp(16), dp(4));
+        addSpecRow(appInfo, "应用版本", appVersionName());
+        addSpecRow(appInfo, "系统版本", "Android " + android.os.Build.VERSION.RELEASE);
+        addSpecRow(appInfo, "应用性质", "独立工具，非 SukiSU Nova 官方管理器");
+        settings.addView(appInfo, cardLp());
 
         LinearLayout diagnostics = new LinearLayout(this);
         diagnostics.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(diagnostics, "▧", "复制运行日志", "复制运行记录用于问题诊断", "›", true, false,
                 v -> copyLog());
-        addMenuRow(diagnostics, "ⓘ", "兼容项目", "查看 SukiSU Nova 官方项目说明；本工具并非官方管理器", "›", false, true,
+        addMenuRow(diagnostics, "ⓘ", "上游项目", "查看 SukiSU Nova 官方源码与项目说明", "›", false, true,
                 v -> openOfficialRepository());
-
         settings.addView(diagnostics, cardLp());
 
         ScrollView[] pages = {
@@ -335,13 +373,13 @@ new_method = r'''    private View buildUi() {
                 createPage(modulePage), createPage(settings)
         };
         mPages = pages;
-        String[] navNames = {"主页", "超级用户", "模块", "设置"};
+        String[] navNames = {"主页", "超级用户", "模块", "关于应用"};
         String[] navGlyphs = {"⌂", "⬡", "✣", "⚙"};
         LinearLayout navigation = new LinearLayout(this);
         navigation.setOrientation(LinearLayout.HORIZONTAL);
         navigation.setGravity(Gravity.CENTER_VERTICAL);
         navigation.setPadding(dp(7), dp(6), dp(7), dp(6));
-        navigation.setBackground(round(0xFF22262F, 38));
+        navigation.setBackground(round(mFloatingNavigation ? CARD : CARD2, mFloatingNavigation ? 38 : 18));
         mNavItems = new LinearLayout[4];
         mNavIcons = new TextView[4];
         mNavLabels = new TextView[4];
@@ -363,7 +401,10 @@ new_method = r'''    private View buildUi() {
             mNavItems[i] = item;
             mNavIcons[i] = icon;
             mNavLabels[i] = caption;
-            item.setOnClickListener(v -> selectPage(pageIndex));
+            item.setOnClickListener(v -> {
+                if (mHaptics) item.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                selectPage(pageIndex);
+            });
         }
 
         for (int i = 0; i < pages.length; i++) {
@@ -371,11 +412,17 @@ new_method = r'''    private View buildUi() {
             pages[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
         }
         FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM);
-        navLp.leftMargin = dp(18);
-        navLp.rightMargin = dp(18);
-        navLp.bottomMargin = dp(10);
+        if (mFloatingNavigation) {
+            navLp.leftMargin = dp(18);
+            navLp.rightMargin = dp(18);
+            navLp.bottomMargin = dp(10);
+        }
+        mNavigation = navigation;
         root.addView(navigation, navLp);
-        selectPage(0);
+        mThemePage = createThemePage();
+        mThemePage.setVisibility(View.GONE);
+        root.addView(mThemePage, new FrameLayout.LayoutParams(-1, -1));
+        selectPage(getSharedPreferences("ui_preferences", MODE_PRIVATE).getInt("active_page", 0));
         return root;
     }
 
@@ -392,11 +439,14 @@ new_method = r'''    private View buildUi() {
     private void selectPage(int index) {
         if (mPages == null || index < 0 || index >= mPages.length) return;
         mSelectedPage = index;
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt("active_page", index).apply();
+        if (mThemePage != null) mThemePage.setVisibility(View.GONE);
+        if (mNavigation != null) mNavigation.setVisibility(View.VISIBLE);
         for (int i = 0; i < mPages.length; i++) {
             mPages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
             mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
             mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
-            mNavLabels[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+            mNavLabels[i].setVisibility(mShowAllNavLabels || i == index ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -455,6 +505,70 @@ new_method = r'''    private View buildUi() {
             case "复制日志": return "Copy log";
             case "复制命令": return "Copy command";
             case "设置": return "Settings";
+            case "关于应用": return "About app";
+            case "主题设置": return "Theme settings";
+            case "颜色、背景、卡片与导航外观": return "Colors, background, cards and navigation";
+            case "设备提权与无线调试辅助": return "Device privilege and wireless debugging utility";
+            case "应用版本": return "App version";
+            case "应用性质": return "App type";
+            case "独立工具，非 SukiSU Nova 官方管理器": return "Independent utility, not the official SukiSU Nova manager";
+            case "上游项目": return "Upstream project";
+            case "查看 SukiSU Nova 官方源码与项目说明": return "View the official SukiSU Nova source and project information";
+            case "颜色": return "Color";
+            case "背景": return "Background";
+            case "图标文字": return "Icon & text";
+            case "首页卡片": return "Home cards";
+            case "顶部栏": return "Top bar";
+            case "底栏导航": return "Bottom navigation";
+            case "交互手势": return "Gestures";
+            case "界面细节": return "Interface details";
+            case "主题包": return "Theme packs";
+            case "预览 · Material 3 Expressive": return "Preview · Material 3 Expressive";
+            case "跟随系统": return "System";
+            case "浅色": return "Light";
+            case "深色": return "Dark";
+            case "纯黑": return "AMOLED";
+            case "冰蓝": return "Ice blue";
+            case "暖杏": return "Warm apricot";
+            case "玫瑰": return "Rose";
+            case "薰衣草": return "Lavender";
+            case "色彩风格": return "Palette style";
+            case "色彩标准": return "Color spec";
+            case "背景样式": return "Background style";
+            case "标准": return "Standard";
+            case "柔和": return "Soft";
+            case "高对比": return "High contrast";
+            case "字体大小": return "Text size";
+            case "紧凑": return "Compact";
+            case "宽松": return "Large";
+            case "卡片圆角": return "Card corners";
+            case "卡片间距": return "Card spacing";
+            case "顶部标题": return "Top title";
+            case "悬浮": return "Floating";
+            case "贴底": return "Attached";
+            case "导航标签": return "Navigation labels";
+            case "仅显示选中项": return "Selected only";
+            case "始终显示": return "Always show";
+            case "触觉反馈": return "Haptic feedback";
+            case "开启": return "On";
+            case "关闭": return "Off";
+            case "强调对比度": return "Boost contrast";
+            case "查看官方主题项目": return "View upstream theme project";
+            case "应用内暂未集成主题包导入；可查看上游项目了解主题系统。": return "Theme package import is not integrated here; visit the upstream project for its theme system.";
+            case "颜色模式": return "Color mode";
+            case "主题色": return "Accent color";
+            case "主题色会同步更新预览及应用界面。": return "The accent color updates the preview and app interface.";
+            case "选择颜色模式和强调色，预览会即时反映当前选择。": return "Choose a color mode and accent; the preview reflects your selection.";
+            case "背景选项只调整本工具的界面底色，不会修改系统壁纸。": return "These options change this app's surfaces, not the system wallpaper.";
+            case "调整文字比例，改变应用内主要文字的显示大小。": return "Adjust the scale of the main text throughout the app.";
+            case "控制首页及列表卡片的圆角与分组间距。": return "Adjust card corner radius and group spacing.";
+            case "选择页面标题的显示密度。": return "Choose the page title density.";
+            case "设置底部导航的停靠样式和标签显示方式。": return "Choose the bottom navigation layout and label behavior.";
+            case "触摸导航项目时提供系统触觉反馈。": return "Use system haptics when navigation items are touched.";
+            case "设置界面对比度并可恢复默认外观。": return "Adjust interface contrast or restore the default appearance.";
+            case "本工具没有内置第三方主题包商店。": return "This utility does not include a third-party theme store.";
+            case "重置主题": return "Reset theme";
+
             case "语言 / Language": return "Language";
             case "当前：": return "Current: ";
             case "简体中文": return "Simplified Chinese";
@@ -637,6 +751,19 @@ new_method = r'''    private View buildUi() {
 '''
 helpers = ""
 s = s[:start] + new_method + helpers + s[end:]
+
+# Apply dynamic spacing and typography settings to the original helper methods.
+helper_changes = [
+    ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\\n        l.setBackground(round(CARD, 24));",
+     "        l.setPadding(dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17), dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17));\\n        l.setBackground(round(CARD, mCardRadius));"),
+    ("        p.setMargins(0, dp(14), 0, 0);", "        p.setMargins(0, dp(mCardSpacing), 0, 0);"),
+    ("        v.setText(s);\\n        v.setTextSize(16);", "        v.setText(tr(s));\\n        v.setTextSize(16 * mTextScale);"),
+    ("        b.setTextSize(13);", "        b.setTextSize(13 * mTextScale);")
+]
+for old, new in helper_changes:
+    if s.count(old) != 1:
+        raise SystemExit("Could not locate helper setting target: " + old[:45])
+    s = s.replace(old, new, 1)
 
 state_old = """            mStateLine.setText(s);
             mStateLine.setTextColor(color);"""
