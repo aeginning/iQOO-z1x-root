@@ -220,7 +220,7 @@ new_method = r'''    private View buildUi() {
         refreshExecutionSchemePicker();
         mStart = new Button(this);
         mStart.setText(tr("开始提权"));
-        mStart.setTextSize(15);
+        mStart.setTextSize(15 * mTextScale);
         mStart.setAllCaps(false);
         mStart.setTextColor(0xFF26344D);
         mStart.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -275,7 +275,7 @@ new_method = r'''    private View buildUi() {
 
         mCmd = new EditText(this);
         mCmd.setHint(tr("例如：id   /   getenforce   /   ls /data/adb"));
-        mCmd.setTextSize(13);
+        mCmd.setTextSize(13 * mTextScale);
         mCmd.setSingleLine(true);
         mCmd.setTextColor(TXT);
         mCmd.setHintTextColor(TXT_DIM);
@@ -644,6 +644,8 @@ new_method = r'''    private View buildUi() {
             case "🟢 ADB Shell 可用": return "🟢 ADB Shell ready";
             case "🔴 尚无 Shell 通道": return "🔴 No Shell connection";
             case "Root Shell 执行": return "Run commands as Root";
+            case "开始配对": return "Start pairing";
+            case "打开开发者选项": return "Open developer options";
             case "Root Shell 已启用；执行命令将尝试使用 Root 权限。": return "Root Shell is enabled; commands will attempt Root execution.";
             case "默认关闭；仅在确有需要且设备已具备 Root 时启用。": return "Off by default. Enable only when needed and the device has Root access.";
             case "当前方案：": return "Current scheme: ";
