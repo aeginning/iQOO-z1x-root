@@ -24,7 +24,8 @@ for old, new in palette.items():
     s = s.replace(old, new, 1)
 
 # Make Android Back close the nested theme editor and clear its persisted open state.
-back_anchor = """    @Override protected void onResume() {"""
+back_anchor = """    @Override protected void onResume() {
+        refreshPermissionStatus();"""
 back_method = """    @Override public void onBackPressed() {
         if (mThemePage != null && mThemePage.getVisibility() == View.VISIBLE) {
             closeThemePage();
@@ -43,7 +44,7 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
-field_old = "private TextView mLog, mStateLine, mChip;"
+field_old = "private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue;"
 field_new = """private TextView mLog, mStateLine, mChip, mRootState;
     private View[] mPages;
     private LinearLayout[] mNavItems;
@@ -138,10 +139,10 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout stats = new LinearLayout(this);
         stats.setOrientation(LinearLayout.HORIZONTAL);
-        stats.addView(statTile("ADB", "无线调试通道"), new LinearLayout.LayoutParams(0, dp(88), 1f));
+        stats.addView(statTile("ADB", "Shizuku 授权"), new LinearLayout.LayoutParams(0, dp(88), 1f));
         View statGap = new View(this);
         stats.addView(statGap, new LinearLayout.LayoutParams(dp(8), 1));
-        stats.addView(statTile("GL12", "临时提权框架"), new LinearLayout.LayoutParams(0, dp(88), 1f));
+        stats.addView(statTile("ADB", "无线调试授权"), new LinearLayout.LayoutParams(0, dp(88), 1f));
         home.addView(stats, cardLp());
 
         LinearLayout spec = card();
@@ -576,13 +577,47 @@ new_method = r'''    private View buildUi() {
         return tag;
     }
 
+    private void refreshPermissionStatus() {
+        boolean shizukuRunning = false;
+        boolean shizukuGranted = false;
+        try { shizukuRunning = rikka.shizuku.Shizuku.pingBinder(); } catch (Throwable ignored) {}
+        try { shizukuGranted = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED; } catch (Throwable ignored) {}
+        boolean wirelessEnabled = false;
+        try {
+            wirelessEnabled = android.provider.Settings.Global.getInt(
+                    getContentResolver(), "adb_wifi_enabled", 0) == 1;
+        } catch (Throwable ignored) {}
+        if (mChip != null) {
+            mChip.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
+            mChip.setTextColor(shizukuRunning ? 0xFF9BE6B0 : 0xFFFF9A9A);
+        }
+        if (mStateLine != null) {
+            mStateLine.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
+            mStateLine.setTextColor(shizukuRunning ? 0xFF245B3A : 0xFF8A3030);
+        }
+        if (mRootState != null) {
+            mRootState.setText(shizukuGranted ? "已识别 Shizuku 权限，可以开始提权"
+                    : "未识别到 Shizuku 授权，暂不能开始提权");
+        }
+        if (mShizukuStatusValue != null) {
+            mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
+            mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
+        }
+        if (mWirelessStatusValue != null) {
+            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 无线调试授权" : "🔴 无线调试授权");
+            mWirelessStatusValue.setTextColor(wirelessEnabled ? 0xFF78D99A : 0xFFFF7777);
+        }
+    }
+
     private LinearLayout statTile(String value, String caption) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(14), dp(10), dp(14), dp(10));
         tile.setBackground(round(CARD, 22));
-        TextView valueText = uiText(value, 25, TXT, true);
+        TextView valueText = uiText(value, 20, TXT, true);
+        if ("Shizuku 授权".equals(caption)) mShizukuStatusValue = valueText;
+        if ("无线调试授权".equals(caption)) mWirelessStatusValue = valueText;
         TextView captionText = uiText(caption, 11, TXT_DIM, false);
         captionText.setPadding(0, dp(2), 0, 0);
         tile.addView(valueText);
