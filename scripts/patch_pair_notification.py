@@ -124,7 +124,7 @@ replacement = r"""
     private boolean adbCommandSucceeded(String output) {
         if (output == null) return false;
         java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(?m)^__ADB_EXIT_CODE__:(\\\\d+)\\\\s*$").matcher(output);
+                .compile("(?m)^__ADB_EXIT_CODE__:(\\d+)\\s*$").matcher(output);
         if (!m.find() || !"0".equals(m.group(1))) return false;
         return true;
     }
@@ -179,16 +179,16 @@ replacement = r"""
 
     private String findMdnsEndpoint(String output, String service) {
         if (output == null) return null;
-        for (String line : output.split("\\\\r?\\\\n")) {
+        for (String line : output.split("\\r?\\n")) {
             if (!line.contains(service)) continue;
             java.util.regex.Matcher matcher = java.util.regex.Pattern
-                    .compile("((?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}):([0-9]{1,5})")
+                    .compile("((?:[0-9]{1,3}\\.){3}[0-9]{1,3}):([0-9]{1,5})")
                     .matcher(line);
             String endpoint = null;
             while (matcher.find()) endpoint = matcher.group();
             if (endpoint != null) return endpoint;
             java.util.regex.Matcher host = java.util.regex.Pattern
-                    .compile("([A-Za-z0-9._-]+\\\\.local):([0-9]{1,5})").matcher(line);
+                    .compile("([A-Za-z0-9._-]+\\.local):([0-9]{1,5})").matcher(line);
             while (host.find()) endpoint = host.group();
             if (endpoint != null) return endpoint;
         }
