@@ -89,7 +89,7 @@ notice_method = r'''    private void showRiskNotice() {
 '''
 elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
         android.widget.TextView body = new android.widget.TextView(this);
-        body.setText("即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\\n\\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
+        body.setText("即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\n\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
         body.setTextSize(14);
         body.setTextColor(TXT);
         body.setLineSpacing(dp(4), 1.0f);
