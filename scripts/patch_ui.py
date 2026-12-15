@@ -1279,6 +1279,61 @@ s = s.replace(
     1
 )
 
+# Ensure the shell-quote transformation is actually applied to the pristine source.
+root_cmd_line = None
+source_lines = s.splitlines()
+for line_index, line in enumerate(source_lines):
+    if "rootcmd.sh" in line and "printf" in line:
+        root_cmd_line = line_index
+        break
+if root_cmd_line is None:
+    raise SystemExit("Could not locate root command writer")
+source_lines[root_cmd_line] = """                    sh("printf '%s' " + shellQuote(c) + " > /data/local/tmp/rootcmd.sh");"""
+s = "\n".join(source_lines) + "\n"
+if "final boolean useRoot = mRootSw != null && mRootSw.isChecked();" not in s:
+    raise SystemExit("Root checkbox state is not captured on the UI thread")
+
+# Pairing codes are credentials for a short-lived ADB pairing session; do not persist them in logs.
+s = s.replace(
+    'say("通知抓取: 端口=" + p + " 配对码=" + c',
+    'say("通知抓取: 端口=" + p + " 配对码=" + (c == null ? "无" : "已隐藏")',
+    1
+)
+s = s.replace(
+    'say("自动抓取: 端口=" + port + " 码=" + code);',
+    'say("自动抓取: 端口=" + port + " 配对码已隐藏");',
+    1
+)
+
+# A failed exploit must never reboot the device automatically without confirmation.
+reboot_old = """    private void scheduleReboot(String why) {
+        if (mRebootPending) return;
+        mRebootPending = true;
+        mCd = 10;
+        say("失败原因: " + why);
+        say("10 秒后自动重启（点下方按钮可取消）");
+        tickReboot();
+    }"""
+reboot_new = """    private void scheduleReboot(String why) {
+        say("失败原因: " + why);
+        mUI.post(() -> new android.app.AlertDialog.Builder(this)
+                .setTitle("操作未成功")
+                .setMessage(why + "\\n\\n利用过程可能影响内核状态。是否现在重启设备？")
+                .setPositiveButton("立即重启", (dialog, which) -> {
+                    setState("正在重启", WARN);
+                    new Thread(() -> sh("svc power reboot || reboot"), "reboot").start();
+                })
+                .setNegativeButton("暂不重启", (dialog, which) -> {
+                    setState("操作失败 · 未重启", WARN);
+                    say("用户选择暂不重启；请先检查日志和设备状态");
+                })
+                .setCancelable(false)
+                .show());
+    }"""
+if s.count(reboot_old) != 1:
+    raise SystemExit("Could not locate automatic reboot implementation")
+s = s.replace(reboot_old, reboot_new, 1)
+
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
     ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\n        l.setBackground(round(CARD, 24));",
