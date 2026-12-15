@@ -531,6 +531,9 @@ new_method = r'''    private View buildUi() {
             case "应用性质": return "App type";
             case "独立工具，非 SukiSU Nova 官方管理器": return "Independent utility, not the official SukiSU Nova manager";
             case "上游项目": return "Upstream project";
+            case "无线调试连接端口（非配对端口）": return "Wireless debugging connect port (not pairing port)";
+            case "使用已填写信息进行配对": return "Pair using entered details";
+            case "配对后连接 ADB": return "Connect ADB after pairing";
             case "查看 SukiSU Nova 官方源码与项目说明": return "View the official SukiSU Nova source and project information";
             case "颜色": return "Color";
             case "背景": return "Background";
@@ -1162,7 +1165,7 @@ pair_ui_old = """        mPairCode.setInputType(android.text.InputType.TYPE_CLAS
 pair_ui_new = """        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
                 android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         mConnectPort = new EditText(this);
-        mConnectPort.setHint("无线调试连接端口（非配对端口）");
+        mConnectPort.setHint(tr("无线调试连接端口（非配对端口）"));
         mConnectPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         EditText[] pairFields = {mPairPort, mPairCode, mConnectPort};"""
 if s.count(pair_ui_old) != 1:
@@ -1221,9 +1224,6 @@ pair_method_new = """    private void doPair() {
             if (!paired) { say("配对输出：" + out); return; }
             say("无线调试配对成功");
             if (connectPort.isEmpty()) {
-                step(2, false, "待输入连接端口");
-                step(3, false, "等待连接");
-                step(4, false, "未验证");
                 say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后再次执行配对连接。配对端口与连接端口通常不同。");
                 return;
             }
@@ -1362,6 +1362,11 @@ s = s.replace(const_pair_field_old, const_pair_field_new, 1)
 pair_button_anchor = """        pairing.addView(pairButton, pairButtonLp);
         modulePage.addView(pairing, cardLp());"""
 pair_button_replacement = """        pairing.addView(pairButton, pairButtonLp);
+        Button pairNowButton = smallBtn("使用已填写信息进行配对");
+        pairNowButton.setOnClickListener(v -> doPair());
+        LinearLayout.LayoutParams pairNowLp = new LinearLayout.LayoutParams(-1, dp(46));
+        pairNowLp.topMargin = dp(8);
+        pairing.addView(pairNowButton, pairNowLp);
         Button connectButton = smallBtn("配对后连接 ADB");
         connectButton.setOnClickListener(v -> connectAdb());
         LinearLayout.LayoutParams connectButtonLp = new LinearLayout.LayoutParams(-1, dp(46));
