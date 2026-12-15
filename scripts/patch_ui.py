@@ -221,8 +221,8 @@ new_method = r'''    private View buildUi() {
         pairing.addView(pairDesc);
 
         String[] stepNames = {"检测 ADB 端口", "无线调试配对"};
-        mStepViews = new TextView[5];
-        mStepDots = new TextView[5];
+        mStepViews = new TextView[2];
+        mStepDots = new TextView[2];
         for (int i = 0; i < stepNames.length; i++) {
             LinearLayout stepRow = new LinearLayout(this);
             stepRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -459,11 +459,8 @@ new_method = r'''    private View buildUi() {
             case "无线调试": return "Wireless debugging";
             case "系统版本": return "Android version";
             case "系统指纹": return "Build fingerprint";
-            case "SELinux 状态": return "SELinux status";
             case "可在 Shell 中查询": return "Check in Shell";
             case "系统默认": return "System default";
-            case "支持开发": return "Support development";
-            case "了解 SukiSU": return "About SukiSU";
             case "超级用户": return "Terminal";
             case "等待 Shizuku 授权": return "Waiting for Shizuku";
             case "开始提权": return "Start";
@@ -472,7 +469,6 @@ new_method = r'''    private View buildUi() {
             case "使用 Root 权限": return "Run with Root";
             case "执行命令": return "Run command";
             case "模块与工具": return "Wireless debugging";
-            case "内核模块": return "Kernel module";
             case "无线调试配对": return "Wireless debugging pairing";
             case "运行日志": return "Runtime log";
             case "执行记录与诊断信息": return "Execution and diagnostic details";
