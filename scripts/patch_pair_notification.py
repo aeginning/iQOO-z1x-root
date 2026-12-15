@@ -18,6 +18,15 @@ replacement = r"""
     private static final String PAIR_CHANNEL_ID = "wireless_pair_code";
 
     private void startPairFlow() {
+        // Clear any code left by an earlier pairing attempt before showing a fresh input.
+        getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().remove(PAIR_CODE_KEY).apply();
+        android.app.NotificationManager oldNm = (android.app.NotificationManager)
+                getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        if (oldNm != null) {
+            oldNm.cancel(PAIR_NOTIFICATION_ID);
+            oldNm.cancel(7108);
+            oldNm.cancel(7109);
+        }
         say("开启无线调试后，点按系统设置中的“使用配对码配对设备”。");
         showPairCodeNotification();
         try {
@@ -41,11 +50,14 @@ replacement = r"""
             nm.createNotificationChannel(new android.app.NotificationChannel(
                     PAIR_CHANNEL_ID, "无线调试配对", android.app.NotificationManager.IMPORTANCE_HIGH));
         }
+        // Remove the previous notification and invalidate its RemoteInput PendingIntent.
+        nm.cancel(PAIR_NOTIFICATION_ID);
         android.content.Intent receiver = new android.content.Intent(this, PairCodeReceiver.class);
         receiver.setAction("com.unlock.tool.SUBMIT_PAIR_CODE");
         int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
         if (android.os.Build.VERSION.SDK_INT >= 31) flags |= android.app.PendingIntent.FLAG_MUTABLE;
-        android.app.PendingIntent pending = android.app.PendingIntent.getBroadcast(this, 7106, receiver, flags);
+        int requestCode = (int) (System.currentTimeMillis() & 0x7fffffff);
+        android.app.PendingIntent pending = android.app.PendingIntent.getBroadcast(this, requestCode, receiver, flags);
         android.app.RemoteInput input = new android.app.RemoteInput.Builder("pair_code")
                 .setLabel("输入系统显示的 6 位配对码").build();
         android.app.Notification.Action action = new android.app.Notification.Action.Builder(
@@ -264,6 +276,9 @@ public final class PairCodeReceiver extends BroadcastReceiver {
         if (!code.matches("[0-9]{6}")) return;
         context.getSharedPreferences("wireless_pair", Context.MODE_PRIVATE)
                 .edit().putString("submitted_code", code).apply();
+        android.app.NotificationManager nm = (android.app.NotificationManager)
+                context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(7106);
         Intent launch = new Intent(context, MainActivity.class);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         context.startActivity(launch);
