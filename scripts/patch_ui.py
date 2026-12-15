@@ -1635,6 +1635,116 @@ if s.count(run_gate_old) != 1:
     raise SystemExit("Could not locate runFlow Shizuku gate")
 s = s.replace(run_gate_old, run_gate_new, 1)
 
+
+# The terminal is deliberately non-root: only the selected Shizuku or wireless ADB
+# channel may execute commands. Remove the legacy Root Shell preference row.
+if s.count("        addRootSwitchRow(appPermissions);") != 1:
+    raise SystemExit("Could not locate About/permissions Shell Root preference row")
+s = s.replace("        addRootSwitchRow(appPermissions);\n", "", 1)
+
+root_switch_match = re.search(
+    r"(?ms)^    private void addRootSwitchRow\(LinearLayout group\) \{.*?^    \}\n(?=    private GradientDrawable roundedCorners)",
+    s
+)
+if root_switch_match is None:
+    raise SystemExit("Could not locate obsolete Shell Root preference method")
+s = s[:root_switch_match.start()] + s[root_switch_match.end():]
+
+terminal_hint_old = 'TextView terminalHint = uiText("输入命令并选择执行权限。Root 模式默认关闭。", 12, TXT_DIM, false);'
+terminal_hint_new = 'TextView terminalHint = uiText("仅通过当前选定的无线调试 Shell 或 Shizuku 执行命令；不会向 Root 管理器申请 Root 权限。", 12, TXT_DIM, false);'
+if s.count(terminal_hint_old) != 1:
+    raise SystemExit("Could not locate terminal permission hint")
+s = s.replace(terminal_hint_old, terminal_hint_new, 1)
+
+# Replace the legacy terminal dispatcher so it cannot branch into su/root execution.
+run_match = re.search(r"(?m)^    private void runCmd\(\) \{", s)
+if run_match is None:
+    raise SystemExit("Could not locate terminal runCmd method")
+next_match = re.search(
+    r"(?m)^    (?:private|public|protected)\s+[^;\n]+\([^;\n]*\)\s*\{",
+    s[run_match.end():]
+)
+if next_match is None:
+    raise SystemExit("Could not locate method following runCmd")
+run_end = run_match.end() + next_match.start()
+run_cmd_new = """    private void runCmd() {
+        final String command = mCmd == null ? "" : mCmd.getText().toString().trim();
+        if (command.isEmpty()) {
+            say("请输入终端命令");
+            return;
+        }
+
+        final int selectedScheme = mExecutionScheme;
+        final String selectedEndpoint = mAdbEndpoint;
+        if (selectedScheme == 0) {
+            if (!Shizuku.pingBinder()) {
+                say("Shizuku 未运行，请先启动 Shizuku");
+                setState("Shizuku 未运行", WARN);
+                return;
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                say("请求 Shizuku 应用授权…");
+                Shizuku.requestPermission(REQ);
+                setState("等待 Shizuku 授权", WARN);
+                return;
+            }
+        } else {
+            if (!mAdbShellReady || selectedEndpoint == null || selectedEndpoint.isEmpty()) {
+                say("无线调试 Shell 未连接，请先完成配对和连接验证");
+                setState("ADB 未连接", WARN);
+                return;
+            }
+            String identity = adbExec("-s", selectedEndpoint, "shell", "id");
+            if (!adbCommandSucceeded(identity) || !isShellUid(identity)) {
+                mAdbShellReady = false;
+                mAdbEndpoint = "";
+                mUI.post(this::refreshExecutionSchemePicker);
+                say("无线调试 Shell 身份复核失败，拒绝执行命令。返回：" + identity);
+                setState("ADB 已断开", WARN);
+                return;
+            }
+        }
+
+        say("$ " + command);
+        setState("正在执行终端命令", WARN);
+        if (mRunBtn != null) mRunBtn.setEnabled(false);
+        new Thread(() -> {
+            String output;
+            try {
+                if (selectedScheme == 1) {
+                    output = adbExec("-s", selectedEndpoint, "shell", "sh", "-c", command);
+                } else {
+                    output = shOut(command);
+                }
+            } catch (Throwable t) {
+                output = "终端命令执行失败：" + t;
+            }
+            final String result = output == null ? "" : output.trim();
+            mUI.post(() -> {
+                if (!result.isEmpty()) say(result);
+                if (mRunBtn != null) mRunBtn.setEnabled(true);
+                setState("终端命令执行结束", WARN);
+            });
+        }, "terminal-command").start();
+    }
+
+"""
+s = s[:run_match.start()] + run_cmd_new + s[run_end:]
+
+# Remove obsolete translation strings so the old Root toggle is no longer exposed.
+s = re.sub(r'(?m)^\s*case "Shell Root 权限":.*\n', "", s)
+s = re.sub(r'(?m)^\s*case "默认关闭；需要时在终端页手动启用":.*\n', "", s)
+s = re.sub(r'(?m)^\s*case "已启用 Root Shell 执行":.*\n', "", s)
+s = s.replace(
+    'case "输入命令并选择执行权限。Root 模式默认关闭。": return "Enter a command and choose permissions. Root mode is off by default.";\\n',
+    ""
+)
+
+if "addRootSwitchRow(appPermissions)" in s or "Shell Root 权限" in s:
+    raise SystemExit("Obsolete Shell Root preference text remains")
+if "private void runCmd()" not in s or "rootcmd.sh" in s[s.index("private void runCmd()"):s.index("private void runCmd()")+2200]:
+    raise SystemExit("Terminal command path still contains legacy root execution")
+
 path.write_text(s, encoding="utf-8")
 print("SukiSU-inspired UI applied with unsupported settings omitted. APK build intentionally not run.")
 
