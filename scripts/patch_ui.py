@@ -1239,9 +1239,11 @@ pair_method_new = """    private void doPair() {
             say(ok2 ? "无线调试连接已验证" : "已连接但 shell 验证未通过");
         }, "pair").start();
     }"""
-if s.count(pair_method_old) != 1:
-    raise SystemExit("Could not locate doPair implementation")
-s = s.replace(pair_method_old, pair_method_new, 1)
+pair_method_start = s.find("    private void doPair() {")
+pair_method_end = s.find("    private void runCmd() {", pair_method_start)
+if pair_method_start < 0 or pair_method_end < 0:
+    raise SystemExit("Could not locate doPair method boundaries")
+s = s[:pair_method_start] + pair_method_new + "\n\n" + s[pair_method_end:]
 
 adb_old = """    private void ensureAdb() {
         if (mAdbReady) return;
