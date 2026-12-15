@@ -10,7 +10,6 @@ BT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
 ANDROID_JAR="$ANDROID_HOME/platforms/android-$PLATFORM_VERSION/android.jar"
 AAPT2="$BT/aapt2"
 ZIPALIGN="$BT/zipalign"
-APKSIGNER="$BT/apksigner"
 R8_VERSION="${R8_VERSION:-8.9.35}"
 SHIZUKU_VERSION="${SHIZUKU_VERSION:-13.1.5}"
 DEPS="$ROOT/.build-deps"
@@ -18,8 +17,7 @@ OUT="$ROOT/out"
 GEN="$ROOT/gen"
 
 need_file() { [[ -f "$1" ]] || { echo "Missing build dependency: $1" >&2; exit 1; }; }
-need_file "$ANDROID_JAR"; need_file "$AAPT2"; need_file "$ZIPALIGN"; need_file "$APKSIGNER"
-command -v javac >/dev/null; command -v java >/dev/null; command -v curl >/dev/null
+need_file "$ANDROID_JAR"; need_file "$AAPT2"; need_file "$ZIPALIGN"; command -v javac >/dev/null; command -v java >/dev/null; command -v curl >/dev/null
 command -v unzip >/dev/null; command -v zip >/dev/null
 
 mkdir -p "$DEPS" "$OUT"
@@ -61,16 +59,6 @@ if [[ -d app/jniLibs ]]; then
 fi
 echo "[6/7] Align"
 "$ZIPALIGN" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-echo "[7/7] Sign"
-if [[ -n "${KEYSTORE_BASE64:-}" ]]; then
-  echo "$KEYSTORE_BASE64" | base64 --decode > "$DEPS/release.jks"
-  KS="$DEPS/release.jks"; KS_PASS="${KEYSTORE_PASSWORD:?Set KEYSTORE_PASSWORD}"
-  KEY_ALIAS_VALUE="${KEY_ALIAS:?Set KEY_ALIAS}"; KEY_PASS="${KEY_PASSWORD:-$KS_PASS}"
-else
-  KS="$DEPS/ci-temporary.jks"
-  keytool -genkeypair -noprompt -keystore "$KS" -storepass android -keypass android -alias ci -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CI Temporary Build" >/dev/null 2>&1
-  KS_PASS=android; KEY_ALIAS_VALUE=ci; KEY_PASS=android
-fi
-"$APKSIGNER" sign --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" --ks-key-alias "$KEY_ALIAS_VALUE" --out "$OUT/Unlock-MaterialYou.apk" "$OUT/aligned.apk"
-"$APKSIGNER" verify --verbose "$OUT/Unlock-MaterialYou.apk"
-echo "APK: $OUT/Unlock-MaterialYou.apk"
+echo "[7/7] Publish unsigned APK (no signing key is generated or stored)"
+cp "$OUT/aligned.apk" "$OUT/Unlock-MaterialYou-unsigned.apk"
+echo "Unsigned APK: $OUT/Unlock-MaterialYou-unsigned.apk"
