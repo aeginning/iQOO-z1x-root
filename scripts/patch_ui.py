@@ -59,7 +59,7 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
-field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private String mAdbEndpoint = "";\n    private File mAdbBinary;
+field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private volatile String mAdbEndpoint = "";\n    private File mAdbBinary;
     private View[] mPages;
     private LinearLayout[] mNavItems;
     private TextView[] mNavIcons, mNavLabels;
