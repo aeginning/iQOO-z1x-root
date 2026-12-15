@@ -521,21 +521,46 @@ new_method = r'''    private View buildUi() {
         return page;
     }
 
+    private void animatePageIn(View page) {
+        if (page == null) return;
+        page.animate().cancel();
+        page.setAlpha(0f);
+        page.setTranslationY(dp(10));
+        page.setVisibility(View.VISIBLE);
+        page.animate().alpha(1f).translationY(0f)
+                .setDuration(220)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
+    }
+
     private void selectPage(int index) {
         if (mPages == null || index < 0 || index >= mPages.length) return;
+        boolean alreadyVisible = mPages[index].getVisibility() == View.VISIBLE;
         mSelectedPage = index;
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt("active_page", index).apply();
-        if (mThemePage != null) mThemePage.setVisibility(View.GONE);
+        if (mThemePage != null) {
+            mThemePage.animate().cancel();
+            mThemePage.setVisibility(View.GONE);
+        }
         if (mNavigation != null) mNavigation.setVisibility(View.VISIBLE);
         for (int i = 0; i < mPages.length; i++) {
-            mPages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+            if (i != index) {
+                mPages[i].animate().cancel();
+                mPages[i].setVisibility(View.GONE);
+                mPages[i].setAlpha(1f);
+                mPages[i].setTranslationY(0f);
+            }
+            mNavItems[i].animate().cancel();
             mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
+            mNavItems[i].animate().scaleX(i == index ? 1f : 0.97f)
+                    .scaleY(i == index ? 1f : 0.97f).setDuration(160).start();
             mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
             mNavLabels[i].setVisibility(mShowAllNavLabels || i == index ? View.VISIBLE : View.GONE);
             mNavLabels[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
             mNavItems[i].setSelected(i == index);
             mNavItems[i].setContentDescription(mNavLabels[i].getText());
         }
+        if (!alreadyVisible) animatePageIn(mPages[index]);
     }
 
     private void addPageTitle(LinearLayout page, String title) {
@@ -1167,14 +1192,24 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void openThemePage() {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", true).apply();
-        if (mPages != null) for (View page : mPages) page.setVisibility(View.GONE);
+        if (mPages != null) for (View page : mPages) {
+            page.animate().cancel();
+            page.setVisibility(View.GONE);
+            page.setAlpha(1f);
+            page.setTranslationY(0f);
+        }
         if (mNavigation != null) mNavigation.setVisibility(View.GONE);
-        if (mThemePage != null) mThemePage.setVisibility(View.VISIBLE);
+        if (mThemePage != null) animatePageIn(mThemePage);
     }
 
     private void closeThemePage() {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", false).apply();
-        if (mThemePage != null) mThemePage.setVisibility(View.GONE);
+        if (mThemePage != null) {
+            mThemePage.animate().cancel();
+            mThemePage.setVisibility(View.GONE);
+            mThemePage.setAlpha(1f);
+            mThemePage.setTranslationY(0f);
+        }
         selectPage(3);
     }
 
