@@ -59,7 +59,7 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
-field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint;
+field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private volatile String mAdbEndpoint = "";\n    private File mAdbBinary;
     private View[] mPages;
     private LinearLayout[] mNavItems;
     private TextView[] mNavIcons, mNavLabels;
@@ -85,7 +85,20 @@ start = s.index("    private View buildUi() {")
 end = s.index("    private LinearLayout card() {", start)
 
 new_method = r'''    private View buildUi() {
-        FrameLayout root = new FrameLayout(this);
+        FrameLayout root = new FrameLayout(this) {
+            @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+                if (event.getAction() == android.view.MotionEvent.ACTION_DOWN
+                        && mSchemePanel != null && mSchemePanel.getVisibility() == View.VISIBLE) {
+                    android.graphics.Rect trigger = new android.graphics.Rect();
+                    android.graphics.Rect panel = new android.graphics.Rect();
+                    mRootState.getGlobalVisibleRect(trigger);
+                    mSchemePanel.getGlobalVisibleRect(panel);
+                    int x = (int) event.getRawX(), y = (int) event.getRawY();
+                    if (!trigger.contains(x, y) && !panel.contains(x, y)) hideExecutionSchemePicker();
+                }
+                return super.dispatchTouchEvent(event);
+            }
+        };
         root.setBackgroundColor(BG);
 
         LinearLayout home = new LinearLayout(this);
@@ -186,9 +199,25 @@ new_method = r'''    private View buildUi() {
         rootCard.addView(label("临时 Root"));
         mRootState = uiText("更改方案", 14, ACCENT2, true);
         mRootState.setPadding(0, dp(8), 0, dp(16));
-        mRootState.setOnClickListener(v -> onChipClick());
+        mRootState.setText("当前方案：Shizuku 授权 · 更改方案 ▾");
+        mRootState.setOnClickListener(v -> toggleExecutionSchemePicker());
         mRootState.setClickable(true);
         rootCard.addView(mRootState);
+        mSchemePanel = new LinearLayout(this);
+        mSchemePanel.setOrientation(LinearLayout.VERTICAL);
+        mSchemePanel.setPadding(dp(8), dp(6), dp(8), dp(6));
+        mSchemePanel.setBackground(round(CARD2, 16));
+        mSchemeShizukuOption = executionSchemeOption("Shizuku 授权");
+        mSchemeAdbOption = executionSchemeOption("无线调试授权");
+        mSchemePanel.addView(mSchemeShizukuOption);
+        mSchemePanel.addView(mSchemeAdbOption);
+        mSchemePanel.setVisibility(View.GONE);
+        LinearLayout.LayoutParams schemePanelLp = new LinearLayout.LayoutParams(-1, -2);
+        schemePanelLp.topMargin = dp(6);
+        rootCard.addView(mSchemePanel, schemePanelLp);
+        mSchemeShizukuOption.setOnClickListener(v -> selectExecutionScheme(0));
+        mSchemeAdbOption.setOnClickListener(v -> selectExecutionScheme(1));
+        refreshExecutionSchemePicker();
         mStart = new Button(this);
         mStart.setText(tr("开始提权"));
         mStart.setTextSize(15);
@@ -606,11 +635,7 @@ new_method = r'''    private View buildUi() {
         boolean shizukuGranted = false;
         try { shizukuRunning = rikka.shizuku.Shizuku.pingBinder(); } catch (Throwable ignored) {}
         try { shizukuGranted = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED; } catch (Throwable ignored) {}
-        boolean wirelessEnabled = false;
-        try {
-            wirelessEnabled = android.provider.Settings.Global.getInt(
-                    getContentResolver(), "adb_wifi_enabled", 0) == 1;
-        } catch (Throwable ignored) {}
+        boolean wirelessEnabled = mAdbShellReady;
         if (mChip != null) {
             mChip.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
             mChip.setTextColor(shizukuRunning ? 0xFF9BE6B0 : 0xFFFF9A9A);
@@ -620,18 +645,19 @@ new_method = r'''    private View buildUi() {
             mStateLine.setTextColor(shizukuRunning ? 0xFF245B3A : 0xFF8A3030);
         }
         String permissionHint = shizukuGranted
-                ? "已识别到 Shizuku 授权，可以开始提权"
-                : (wirelessEnabled ? "已识别到无线调试授权，可以开始配对"
-                : "未识别到 Shizuku 或无线调试授权");
+                ? "Shizuku Binder 与应用授权已就绪"
+                : (wirelessEnabled ? "无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
+                : "无线调试配对不等于 Shell 已连接；请完成连接验证");
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mShizukuStatusValue != null) {
             mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
             mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
         }
         if (mWirelessStatusValue != null) {
-            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 无线调试授权" : "🔴 无线调试授权");
+            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道");
             mWirelessStatusValue.setTextColor(wirelessEnabled ? 0xFF78D99A : 0xFFFF7777);
         }
+        refreshExecutionSchemePicker();
     }
 
     private LinearLayout statTile(String value, String caption) {
@@ -825,10 +851,126 @@ new_method = r'''    private View buildUi() {
     }
 
 '''
-helpers = r'''    private interface ThemeSelectionListener { void onSelect(int index); }
+helpers = r'''    private TextView executionSchemeOption(String title) {
+        TextView option = uiText(title, 13, TXT_DIM, true);
+        option.setPadding(dp(12), dp(12), dp(12), dp(12));
+        option.setBackground(round(0x00292D38, 12));
+        return option;
+    }
+
+    private void toggleExecutionSchemePicker() {
+        if (mSchemePanel == null) return;
+        if (mSchemePanel.getVisibility() == View.VISIBLE) hideExecutionSchemePicker();
+        else {
+            refreshExecutionSchemePicker();
+            mSchemePanel.setVisibility(View.VISIBLE);
+            mRootState.setText("更改方案 ▴");
+        }
+    }
+
+    private void hideExecutionSchemePicker() {
+        if (mSchemePanel != null) mSchemePanel.setVisibility(View.GONE);
+        updateExecutionSchemeLabel();
+    }
+
+    private void updateExecutionSchemeLabel() {
+        if (mRootState == null) return;
+        String name = mExecutionScheme == 0 ? "Shizuku 授权" : "无线调试 Shell（非 Root）";
+        mRootState.setText("当前方案：" + name + " · 更改方案 ▾");
+        if (mSchemeShizukuOption != null) mSchemeShizukuOption.setBackground(
+                round(mExecutionScheme == 0 ? 0xFF454052 : 0x00292D38, 12));
+        if (mSchemeAdbOption != null) mSchemeAdbOption.setBackground(
+                round(mExecutionScheme == 1 ? 0xFF454052 : 0x00292D38, 12));
+    }
+
+    private void refreshExecutionSchemePicker() {
+        boolean shizukuReady = false;
+        try {
+            shizukuReady = rikka.shizuku.Shizuku.pingBinder()
+                    && rikka.shizuku.Shizuku.checkSelfPermission()
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable ignored) {}
+        if (mSchemeShizukuOption != null) {
+            mSchemeShizukuOption.setEnabled(shizukuReady);
+            mSchemeShizukuOption.setAlpha(shizukuReady ? 1f : 0.38f);
+            mSchemeShizukuOption.setText("Shizuku 授权" + (shizukuReady ? " · 可用" : " · 未授权"));
+        }
+        if (mSchemeAdbOption != null) {
+            mSchemeAdbOption.setEnabled(mAdbShellReady);
+            mSchemeAdbOption.setAlpha(mAdbShellReady ? 1f : 0.38f);
+            mSchemeAdbOption.setText(mAdbShellReady ? "无线调试 Shell · 可用（uid=shell，非 Root）" : "无线调试 Shell · 未建立");
+        }
+        updateExecutionSchemeLabel();
+    }
+
+    private void selectExecutionScheme(int scheme) {
+        boolean available = scheme == 0
+                ? (rikka.shizuku.Shizuku.pingBinder()
+                    && rikka.shizuku.Shizuku.checkSelfPermission()
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                : mAdbShellReady;
+        if (!available) return;
+        mExecutionScheme = scheme;
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                .putInt("execution_scheme", scheme).apply();
+        hideExecutionSchemePicker();
+        say("执行方案已切换为：" + (scheme == 0 ? "Shizuku 授权" : "无线调试 Shell（非 Root）"));
+    }
+
+    private boolean ensureLocalAdb() {
+        try {
+            if (mAdbBinary != null && mAdbBinary.exists() && mAdbBinary.canExecute()) return true;
+            File binary = new File(getFilesDir(), "adb");
+            if (!binary.exists()) {
+                try (InputStream in = getAssets().open("adb");
+                     OutputStream out = new FileOutputStream(binary)) {
+                    byte[] buffer = new byte[65536];
+                    int count;
+                    while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count);
+                }
+            }
+            binary.setReadable(true, true);
+            binary.setExecutable(true, true);
+            mAdbBinary = binary;
+            return binary.canExecute();
+        } catch (Throwable t) {
+            say("准备无线调试客户端失败：" + t);
+            return false;
+        }
+    }
+
+    private String adbExec(String... args) {
+        StringBuilder output = new StringBuilder();
+        try {
+            if (!ensureLocalAdb()) return "ADB 客户端不可执行";
+            java.util.ArrayList<String> command = new java.util.ArrayList<>();
+            command.add(mAdbBinary.getAbsolutePath());
+            java.util.Collections.addAll(command, args);
+            ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+            configureAdbEnvironment(builder);
+            Process process = builder.start();
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(process.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append('\n');
+                    say(line);
+                }
+            }
+            int code = process.waitFor();
+            if (code != 0) say("ADB 退出码：" + code);
+        } catch (Throwable t) {
+            output.append("ADB 执行失败：").append(t);
+            say(output.toString());
+        }
+        return output.toString();
+    }
+
+    private interface ThemeSelectionListener { void onSelect(int index); }
 
     private void loadAppearancePrefs() {
         android.content.SharedPreferences p = getSharedPreferences("ui_preferences", MODE_PRIVATE);
+        mExecutionScheme = p.getInt("execution_scheme", 0);
         mThemeMode = p.getInt("theme_mode", 0);
         mThemeColor = p.getInt("theme_color", 0);
         mPaletteStyle = p.getInt("palette_style", 0);
@@ -1236,23 +1378,11 @@ pair_method_old = """    private void doPair() {
         }, "pair").start();
     }"""
 pair_method_new = """    private void doPair() {
-        final String port = PairCodeListener.lastPort == null ? "" : PairCodeListener.lastPort.trim();
-        final String code = PairCodeListener.lastCode == null ? "" : PairCodeListener.lastCode.trim();
-        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
-            say("系统配对通知中未检测到有效端口，请重新点按“使用配对码配对设备”"); return;
-        }
-        if (!code.matches("[0-9]{6}")) {
-            say("系统配对通知中未检测到六位配对码，请检查通知读取权限"); return;
-        }
-        say("— 无线调试配对 —");
-        new Thread(() -> {
-            if (!ensureAdb()) { say("ADB 未能正确部署，已停止配对"); return; }
-            step(0, true, "ADB 已就绪");
-            String out = shOut("/data/local/tmp/adb pair 127.0.0.1:" + port + " " + code);
-            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
-            step(1, paired, paired ? "配对成功" : "配对失败");
-            say(paired ? "无线调试配对成功" : "配对失败：" + out);
-        }, "pair").start();
+        startPairFlow();
+    }
+
+    private void grabPair() {
+        startPairFlow();
     }"""
 
 
@@ -1271,17 +1401,7 @@ adb_old = """    private void ensureAdb() {
         sh("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
         mAdbReady = true;
     }"""
-adb_new = """    private boolean ensureAdb() {
-        if (mAdbReady) return true;
-        File ext = extDir();
-        if (ext == null) { say("无目录"); return false; }
-        File f = new File(ext, "adb");
-        try { if (!f.exists()) copyAsset("adb", f); } catch (Throwable t) { say("释放 adb 失败: " + t); return false; }
-        String result = shOut("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
-        mAdbReady = result != null && result.contains("Android Debug Bridge version");
-        if (!mAdbReady) say("ADB 部署或启动失败: " + result);
-        return mAdbReady;
-    }"""
+adb_new = """    private boolean ensureAdb() {\n        return ensureLocalAdb();\n    }"""
 if s.count(adb_old) != 1:
     raise SystemExit("Could not locate ensureAdb implementation")
 s = s.replace(adb_old, adb_new, 1)
@@ -1457,6 +1577,57 @@ if "使用 Root 权限" in terminal_ui or "mRootSw = new android.widget.CheckBox
     raise SystemExit("Terminal Root checkbox removal check failed")
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
+# Route the selected command path through the active authorization method.
+shout_old = """    private String shOut(String cmd) {
+        StringBuilder sb = new StringBuilder();"""
+shout_new = """    private String shOut(String cmd) {
+        if (mExecutionScheme == 1) {
+            if (!mAdbShellReady) return "ADB Shell 尚未连接";
+            return adbExec("-s", mAdbEndpoint, "shell", "sh", "-c", cmd);
+        }
+        StringBuilder sb = new StringBuilder();"""
+if s.count(shout_old) != 1:
+    raise SystemExit("Could not locate shOut for execution-scheme routing")
+s = s.replace(shout_old, shout_new, 1)
+
+run_gate_old = """            if (!Shizuku.pingBinder()) { say("Shizuku 未运行：请先用无线调试启动 Shizuku"); setState("Shizuku 未运行", WARN); return; }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                say("请求 Shizuku 授权…");
+                Shizuku.requestPermission(REQ);
+                setState("等待授权", WARN);
+                return;
+            }
+            say("Shizuku 权限正常");"""
+run_gate_new = """            if (mExecutionScheme == 0) {
+                if (!Shizuku.pingBinder()) { say("Shizuku 未运行，请先启动 Shizuku"); setState("Shizuku 未运行", WARN); return; }
+                if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                    say("请求 Shizuku 授权…");
+                    Shizuku.requestPermission(REQ);
+                    setState("等待授权", WARN);
+                    return;
+                }
+                say("Shizuku 权限正常");
+            } else {
+                if (!mAdbShellReady || mAdbEndpoint == null || mAdbEndpoint.isEmpty()) {
+                    say("无线调试 Shell 未连接，请先完成配对和连接验证");
+                    setState("ADB 未连接", WARN);
+                    return;
+                }
+                String identity = adbExec("-s", mAdbEndpoint, "shell", "id");
+                if (!identity.contains("uid=2000")) {
+                    mAdbShellReady = false;
+                    mAdbEndpoint = "";
+                    mUI.post(this::refreshExecutionSchemePicker);
+                    say("无线调试 Shell 复核失败，通道可能已断开。请重新配对连接。返回：" + identity);
+                    setState("ADB 已断开", WARN);
+                    return;
+                }
+                say("无线调试 Shell 通道复核通过（uid=shell，并非 root）");
+            }"""
+if s.count(run_gate_old) != 1:
+    raise SystemExit("Could not locate runFlow Shizuku gate")
+s = s.replace(run_gate_old, run_gate_new, 1)
+
 path.write_text(s, encoding="utf-8")
 print("SukiSU-inspired UI applied with unsupported settings omitted. APK build intentionally not run.")
 

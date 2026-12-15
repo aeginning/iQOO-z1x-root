@@ -16,20 +16,14 @@ replacement = r"""
     private static final String PAIR_CODE_KEY = "submitted_code";
     private static final int PAIR_NOTIFICATION_ID = 7106;
     private static final String PAIR_CHANNEL_ID = "wireless_pair_code";
+    private volatile boolean mAdbRefreshRunning;
+
+    private void grabPair() { startPairFlow(); }
 
     private void startPairFlow() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("选择配对方式")
-                .setMessage("选择独立的执行通道：Shizuku，或本机 ADB 直连。两种方式均不需要 Root。")
-                .setPositiveButton("Shizuku 方案", (d, w) -> {
-                    getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().putString("pair_mode", "shizuku").apply();
-                    beginPairFlow();
-                })
-                .setNegativeButton("本机 ADB 直连", (d, w) -> {
-                    getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().putString("pair_mode", "direct").apply();
-                    beginPairFlow();
-                })
-                .setNeutralButton("取消", null).show();
+        getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
+                .putString("pair_mode", "direct").remove(PAIR_CODE_KEY).apply();
+        beginPairFlow();
     }
 
     private void beginPairFlow() {
@@ -111,11 +105,49 @@ replacement = r"""
     private void consumeSubmittedPairCode() {
         android.content.SharedPreferences prefs = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE);
         String code = prefs.getString(PAIR_CODE_KEY, null);
-        if (code == null) return;
+        if (code == null) {
+            refreshAdbShellConnection();
+            return;
+        }
         prefs.edit().remove(PAIR_CODE_KEY).apply();
         if (!code.matches("[0-9]{6}")) { say("配对码格式不正确，请输入系统显示的六位数字"); return; }
         say("已收到配对码，正在发现无线调试配对端口");
         doPair(code);
+    }
+
+    private void refreshAdbShellConnection() {
+        if (mAdbRefreshRunning) return;
+        mAdbRefreshRunning = true;
+        new Thread(() -> {
+            String endpoint = "";
+            boolean ready = false;
+            try {
+                localAdbFile();
+                String mdns = runPairCommand("/data/local/tmp/adb mdns services");
+                String found = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
+                if (found != null) {
+                    String connected = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(found));
+                    if (adbCommandSucceeded(connected)) {
+                        String identity = runAdbWithExitCode("/data/local/tmp/adb -s " +
+                                shellQuote(found) + " shell id");
+                        ready = adbCommandSucceeded(identity) && identity.contains("uid=2000");
+                        if (ready) endpoint = found;
+                    }
+                }
+            } catch (Throwable t) {
+                say("恢复无线调试 Shell 通道失败：" + t);
+            } finally {
+                final String verifiedEndpoint = endpoint;
+                final boolean verified = ready;
+                mUI.post(() -> {
+                    mAdbEndpoint = verifiedEndpoint;
+                    mAdbShellReady = verified;
+                    refreshExecutionSchemePicker();
+                    refreshPermissionStatus();
+                });
+                mAdbRefreshRunning = false;
+            }
+        }, "adb-reconnect").start();
     }
 
     private String discoverMdnsEndpoint(String service) {
@@ -154,9 +186,18 @@ replacement = r"""
         nm.notify(success ? 7108 : 7109, b.build());
     }
 
+    private void configureAdbEnvironment(ProcessBuilder builder) throws Exception {
+        File home = new File(getFilesDir(), "adb-home");
+        File androidUserHome = new File(home, ".android");
+        if (!androidUserHome.exists() && !androidUserHome.mkdirs())
+            throw new Exception("无法创建 ADB 密钥目录");
+        builder.environment().put("HOME", home.getAbsolutePath());
+        builder.environment().put("ANDROID_USER_HOME", androidUserHome.getAbsolutePath());
+    }
+
     private File localAdbFile() throws Exception {
-        File dir = getCodeCacheDir();
-        if (dir == null) throw new Exception("无法访问应用代码缓存目录");
+        File dir = getFilesDir();
+        if (dir == null) throw new Exception("无法访问应用私有目录");
         File adb = new File(dir, "adb");
         if (!adb.exists() || adb.length() == 0) copyAsset("adb", adb);
         if (!adb.setExecutable(true, true) && !adb.canExecute())
@@ -169,8 +210,10 @@ replacement = r"""
         try {
             File adb = localAdbFile();
             String localCommand = command.replace("/data/local/tmp/adb", shellQuote(adb.getAbsolutePath()));
-            Process p = new ProcessBuilder("/system/bin/sh", "-c", localCommand)
-                    .redirectErrorStream(true).start();
+            ProcessBuilder builder = new ProcessBuilder("/system/bin/sh", "-c", localCommand)
+                    .redirectErrorStream(true);
+            configureAdbEnvironment(builder);
+            Process p = builder.start();
             java.io.BufferedReader r = new java.io.BufferedReader(
                     new java.io.InputStreamReader(p.getInputStream(), "UTF-8"));
             String line;
@@ -185,19 +228,12 @@ replacement = r"""
     }
 
     private String runPairCommand(String command) {
-        String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
-        if ("direct".equals(mode)) return localAdbOut(command);
-        return shOut(command);
+        return localAdbOut(command);
     }
 
     private String runAdbWithExitCode(String command) {
-        String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
-        if ("direct".equals(mode)) {
-            try { localAdbFile(); }
-            catch (Throwable t) { return "本机 ADB 初始化失败：" + t; }
-        } else if (!ensureAdb()) {
-            return "Shizuku 初始化失败。请启动 Shizuku 并授予本应用权限，或改选本机 ADB 直连。";
-        }
+        try { localAdbFile(); }
+        catch (Throwable t) { return "本机 ADB 初始化失败：" + t; }
         String output = runPairCommand(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
         return output == null ? "ADB 无返回内容" : output;
     }
@@ -211,6 +247,9 @@ replacement = r"""
     }
 
     private void doPair(final String code) {
+        mAdbShellReady = false;
+        mAdbEndpoint = "";
+        mUI.post(this::refreshExecutionSchemePicker);
         new Thread(() -> {
             String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
             if ("direct".equals(mode)) {
@@ -246,19 +285,41 @@ replacement = r"""
                 postPairResultNotification(false, diagnostic);
                 return;
             }
-            say("ADB 已确认无线调试配对成功，退出码为 0：" + pairing);
-            postPairResultNotification(true, "ADB 已确认配对成功。配对服务：" + pairing);
+            say("ADB 已确认无线调试配对成功，正在建立 Shell 通道：" + pairing);
             String connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
             if (connect == null) {
                 mdns = runPairCommand("/data/local/tmp/adb mdns services");
                 connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
             }
-            if (connect != null) {
-                String conn = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(connect));
-                say("ADB 连接服务 " + connect + "，结果：" + conn);
-            } else {
-                say("配对成功，但尚未发现 ADB 连接服务；配对凭据已保存");
+            if (connect == null) {
+                mAdbEndpoint = "";
+                mAdbShellReady = false;
+                mUI.post(this::refreshExecutionSchemePicker);
+                postPairResultNotification(false, "配对成功，但没有发现无线调试连接服务；尚未建立 Shell 通道。请保持无线调试开启后重试。");
+                return;
             }
+            String conn = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(connect));
+            boolean connected = adbCommandSucceeded(conn) &&
+                    (conn.toLowerCase(java.util.Locale.ROOT).contains("connected") ||
+                     conn.toLowerCase(java.util.Locale.ROOT).contains("already"));
+            if (!connected) {
+                mAdbEndpoint = "";
+                mAdbShellReady = false;
+                mUI.post(this::refreshExecutionSchemePicker);
+                postPairResultNotification(false, "配对成功，但 ADB connect 未成功：" + conn);
+                return;
+            }
+            String identity = runAdbWithExitCode("/data/local/tmp/adb -s " +
+                    shellQuote(connect) + " shell id");
+            mAdbEndpoint = connect;
+            mAdbShellReady = adbCommandSucceeded(identity) && identity.contains("uid=2000");
+            mUI.post(this::refreshExecutionSchemePicker);
+            if (!mAdbShellReady) {
+                postPairResultNotification(false, "ADB 已连接，但 Shell 身份验证未通过。返回：" + identity);
+                return;
+            }
+            say("无线调试 Shell 已验证：" + identity);
+            postPairResultNotification(true, "ADB Shell 通道已验证（uid=shell）。注意：这不是 Root 权限。");
             ((android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE))
                     .cancel(PAIR_NOTIFICATION_ID);
         }, "wireless-pair").start();
@@ -268,12 +329,20 @@ replacement = r"""
         if (output == null) return null;
         for (String line : output.split("\\r?\\n")) {
             if (!line.contains(service)) continue;
-            java.util.regex.Matcher matcher = java.util.regex.Pattern
+            String endpoint = null;
+            // IPv4, including the port printed by adb mdns services.
+            java.util.regex.Matcher ipv4 = java.util.regex.Pattern
                     .compile("((?:[0-9]{1,3}\\.){3}[0-9]{1,3}):([0-9]{1,5})")
                     .matcher(line);
-            String endpoint = null;
-            while (matcher.find()) endpoint = matcher.group();
+            while (ipv4.find()) endpoint = ipv4.group();
             if (endpoint != null) return endpoint;
+            // Bracketed IPv6 literals; retain a possible interface scope suffix.
+            java.util.regex.Matcher ipv6 = java.util.regex.Pattern
+                    .compile("(\\[[0-9A-Fa-f:]+(?:%[A-Za-z0-9_.-]+)?\\]):([0-9]{1,5})")
+                    .matcher(line);
+            while (ipv6.find()) endpoint = ipv6.group();
+            if (endpoint != null) return endpoint;
+            // Hostnames are accepted by adb connect as well.
             java.util.regex.Matcher host = java.util.regex.Pattern
                     .compile("([A-Za-z0-9._-]+\\.local):([0-9]{1,5})").matcher(line);
             while (host.find()) endpoint = host.group();
@@ -296,6 +365,21 @@ else:
     pos = s.find("    @Override protected void onResume()")
     i = s.find(anchor, pos)
     s = s[:i] + anchor + "\n        consumeSubmittedPairCode();" + s[i+len(anchor):]
+
+# RemoteInput launches MainActivity with FLAG_ACTIVITY_SINGLE_TOP. If it is already
+# visible, Android delivers onNewIntent rather than calling onResume again.
+if "protected void onNewIntent(android.content.Intent intent)" not in s:
+    resume_anchor = "    @Override protected void onResume()"
+    if s.count(resume_anchor) != 1:
+        raise SystemExit("onResume lifecycle anchor not found uniquely")
+    on_new_intent = """    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        consumeSubmittedPairCode();
+    }
+
+"""
+    s = s.replace(resume_anchor, on_new_intent + resume_anchor, 1)
 
 # The project compiles against Android 30; use the Android 12 mutable flag value
 # without referencing the API-31 constant in the compile-time SDK.
