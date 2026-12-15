@@ -656,8 +656,10 @@ new_method = r'''    private View buildUi() {
                 : "Shizuku 未运行；无线调试配对不等于 Shell 已连接"));
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mShizukuStatusValue != null) {
-            mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 已授权" : "🔴 Shizuku 未授权");
-            mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
+            mShizukuStatusValue.setText(shizukuGranted ? "🟢 已授权"
+                    : (shizukuRunning ? "🟠 运行中·未授权" : "🔴 未运行"));
+            mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A
+                    : (shizukuRunning ? 0xFFFFC36B : 0xFFFF7777));
         }
         if (mWirelessStatusValue != null) {
             mWirelessStatusValue.setText(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道");
