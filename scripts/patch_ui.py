@@ -1158,6 +1158,7 @@ pair_method_old = """    private void doPair() {
         final String port = mPairPort.getText().toString().trim();
         final String code = mPairCode.getText().toString().trim();
         if (port.isEmpty() || code.isEmpty()) { say("请填配对端口和 6 位码"); return; }
+        mPairSucceeded = false;
         say("— 无线配对 —");
         new Thread(() -> {
             ensureAdb();
@@ -1336,7 +1337,7 @@ s = s.replace(reboot_old, reboot_new, 1)
 
 # Track successful pairing separately from the later ADB connect phase.
 const_pair_field_old = "private boolean mPairPending = false;"
-const_pair_field_new = "private boolean mPairPending = false;\n    private boolean mPairSucceeded;"
+const_pair_field_new = "private boolean mPairPending = false;\n    private volatile boolean mPairSucceeded;"
 if s.count(const_pair_field_old) != 1:
     raise SystemExit("Could not locate pairing state field")
 s = s.replace(const_pair_field_old, const_pair_field_new, 1)
