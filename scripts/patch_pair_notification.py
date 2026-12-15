@@ -147,6 +147,15 @@ replacement = r"""
         nm.notify(success ? 7108 : 7109, b.build());
     }
 
+    private void configureAdbEnvironment(ProcessBuilder builder) throws Exception {
+        File home = new File(getFilesDir(), "adb-home");
+        File androidUserHome = new File(home, ".android");
+        if (!androidUserHome.exists() && !androidUserHome.mkdirs())
+            throw new Exception("无法创建 ADB 密钥目录");
+        builder.environment().put("HOME", home.getAbsolutePath());
+        builder.environment().put("ANDROID_USER_HOME", androidUserHome.getAbsolutePath());
+    }
+
     private File localAdbFile() throws Exception {
         File dir = getFilesDir();
         if (dir == null) throw new Exception("无法访问应用私有目录");
@@ -162,8 +171,10 @@ replacement = r"""
         try {
             File adb = localAdbFile();
             String localCommand = command.replace("/data/local/tmp/adb", shellQuote(adb.getAbsolutePath()));
-            Process p = new ProcessBuilder("/system/bin/sh", "-c", localCommand)
-                    .redirectErrorStream(true).start();
+            ProcessBuilder builder = new ProcessBuilder("/system/bin/sh", "-c", localCommand)
+                    .redirectErrorStream(true);
+            configureAdbEnvironment(builder);
+            Process p = builder.start();
             java.io.BufferedReader r = new java.io.BufferedReader(
                     new java.io.InputStreamReader(p.getInputStream(), "UTF-8"));
             String line;
@@ -197,6 +208,9 @@ replacement = r"""
     }
 
     private void doPair(final String code) {
+        mAdbShellReady = false;
+        mAdbEndpoint = "";
+        mUI.post(this::refreshExecutionSchemePicker);
         new Thread(() -> {
             String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
             if ("direct".equals(mode)) {
@@ -304,6 +318,21 @@ else:
     pos = s.find("    @Override protected void onResume()")
     i = s.find(anchor, pos)
     s = s[:i] + anchor + "\n        consumeSubmittedPairCode();" + s[i+len(anchor):]
+
+# RemoteInput launches MainActivity with FLAG_ACTIVITY_SINGLE_TOP. If it is already
+# visible, Android delivers onNewIntent rather than calling onResume again.
+if "protected void onNewIntent(android.content.Intent intent)" not in s:
+    resume_anchor = "    @Override protected void onResume()"
+    if s.count(resume_anchor) != 1:
+        raise SystemExit("onResume lifecycle anchor not found uniquely")
+    on_new_intent = """    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        consumeSubmittedPairCode();
+    }
+
+"""
+    s = s.replace(resume_anchor, on_new_intent + resume_anchor, 1)
 
 # The project compiles against Android 30; use the Android 12 mutable flag value
 # without referencing the API-31 constant in the compile-time SDK.
