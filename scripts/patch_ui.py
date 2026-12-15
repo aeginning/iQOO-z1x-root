@@ -305,7 +305,7 @@ new_method = r'''    private View buildUi() {
         LinearLayout languagePrefs = new LinearLayout(this);
         languagePrefs.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(languagePrefs, "文", "语言 / Language",
-                "当前：" + (isEnglish() ? "English" : "简体中文") + " · 点击切换界面语言",
+                (isEnglish() ? "Current: English · Tap to change language" : "当前：简体中文 · 点击切换界面语言"),
                 "›", true, true, v -> chooseLanguage());
         settings.addView(languagePrefs, cardLp());
 
@@ -417,7 +417,7 @@ new_method = r'''    private View buildUi() {
                     getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("english", which == 1).apply();
                     dialog.dismiss();
                     recreate();
-                }).setNegativeButton("取消", null).show();
+                }).setNegativeButton(isEnglish() ? "Cancel" : "取消", null).show();
     }
 
     private String tr(String value) {
