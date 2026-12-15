@@ -2,13 +2,12 @@
 
 本文说明如何使用仓库内的 GitHub Actions 工作流构建并签名 APK。
 
-## 自动构建
+## 手动构建
 
 工作流文件：`.github/workflows/android-apk.yml`
 
-- 推送到 `main` 或 `master` 分支时自动运行。
-- Pull Request 会触发构建检查。
-- 支持在 Actions 页面手动运行（workflow_dispatch）。
+- 当前仅启用 `workflow_dispatch`，不会因普通推送或 Pull Request 自动运行。
+- 在 Actions 页面选择 **Build Android APK → Run workflow** 手动启动。
 
 打开仓库的 **Actions → Build Android APK**，进入运行记录查看步骤和日志。
 
