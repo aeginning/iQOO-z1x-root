@@ -121,3 +121,26 @@ if s.count("{") != s.count("}"):
     raise SystemExit("Brace balance check failed")
 path.write_text(s, encoding="utf-8")
 print("UI refinements applied.")
+
+# Use public Maven mirrors to avoid Maven Central rate-limit failures in CI.
+build_path = Path("build.sh")
+if build_path.is_file():
+    build = build_path.read_text(encoding="utf-8")
+    build = build.replace(
+        "https://repo.maven.apache.org/maven2/",
+        "https://maven.aliyun.com/repository/central/",
+    )
+    build = build.replace(
+        "https://dl.google.com/dl/android/maven2/",
+        "https://maven.aliyun.com/repository/google/",
+    )
+    build = build.replace(
+        "curl --fail --location --retry 3 \\",
+        "curl --fail --location --retry 5 --retry-all-errors --retry-delay 2 "
+        "--user-agent 'Mozilla/5.0 Android-CI' \\",
+    )
+    build_path.write_text(build, encoding="utf-8")
+    print("Maven mirror and retry settings applied.")
+else:
+    raise SystemExit("build.sh not found after source extraction")
+
