@@ -941,7 +941,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private boolean isShellUid(String identity) {
         return identity != null && java.util.regex.Pattern
-                .compile("(?m)(?:^|\\\\s)uid=2000(?:\\\\(|\\\\s|$)")
+                .compile("(?m)(?:^|\\s)uid=2000(?:\\(|\\s|$)")
                 .matcher(identity).find();
     }
 
@@ -964,7 +964,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 }
             }
             int code = process.waitFor();
-            output.append("__ADB_EXIT_CODE__:").append(code).append('\\n');
+            output.append("__ADB_EXIT_CODE__:").append(code).append('\n');
             if (code != 0) say("ADB 退出码：" + code);
         } catch (Throwable t) {
             output.append("ADB 执行失败：").append(t);
