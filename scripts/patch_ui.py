@@ -946,7 +946,9 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             java.util.ArrayList<String> command = new java.util.ArrayList<>();
             command.add(mAdbBinary.getAbsolutePath());
             java.util.Collections.addAll(command, args);
-            Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+            configureAdbEnvironment(builder);
+            Process process = builder.start();
             try (java.io.BufferedReader reader = new java.io.BufferedReader(
                     new java.io.InputStreamReader(process.getInputStream(), "UTF-8"))) {
                 String line;
@@ -1606,8 +1608,21 @@ run_gate_new = """            if (mExecutionScheme == 0) {
                 }
                 say("Shizuku 权限正常");
             } else {
-                if (!mAdbShellReady) { say("无线调试 Shell 未连接，请先完成配对和连接验证"); setState("ADB 未连接", WARN); return; }
-                say("无线调试 Shell 通道正常（uid=shell，并非 root）");
+                if (!mAdbShellReady || mAdbEndpoint == null || mAdbEndpoint.isEmpty()) {
+                    say("无线调试 Shell 未连接，请先完成配对和连接验证");
+                    setState("ADB 未连接", WARN);
+                    return;
+                }
+                String identity = adbExec("-s", mAdbEndpoint, "shell", "id");
+                if (!identity.contains("uid=2000")) {
+                    mAdbShellReady = false;
+                    mAdbEndpoint = "";
+                    mUI.post(this::refreshExecutionSchemePicker);
+                    say("无线调试 Shell 复核失败，通道可能已断开。请重新配对连接。返回：" + identity);
+                    setState("ADB 已断开", WARN);
+                    return;
+                }
+                say("无线调试 Shell 通道复核通过（uid=shell，并非 root）");
             }"""
 if s.count(run_gate_old) != 1:
     raise SystemExit("Could not locate runFlow Shizuku gate")
