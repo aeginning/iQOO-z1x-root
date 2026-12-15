@@ -1393,9 +1393,10 @@ pair_method_new = """    private void doPair() {
             step(1, paired, paired ? "配对成功" : "配对失败");
             if (!paired) { say("配对失败：" + pairedOut); return; }
             String services = adbExec("mdns", "services");
-            java.util.regex.Matcher endpointMatch = java.util.regex.Pattern.compile("(?m)^.*_adb-tls-connect\\._tcp\\s+.*?((?:[0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]{1,5})\\s*$").matcher(services);
+            java.util.regex.Matcher endpointMatch = java.util.regex.Pattern.compile("(?m)^.*_adb-tls-connect[.]_tcp[ ]+.*?(([0-9]{1,3}[.]){3}[0-9]{1,3}:[0-9]{1,5})[ ]*$").matcher(services);
             if (!endpointMatch.find()) {
                 mAdbShellReady = false;
+                mAdbEndpoint = "";
                 say("配对成功，但未发现无线调试连接服务；这不代表 Shell 通道已建立");
                 mUI.post(this::refreshExecutionSchemePicker);
                 return;
