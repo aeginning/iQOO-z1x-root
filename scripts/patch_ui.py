@@ -68,8 +68,8 @@ field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuSta
     private LinearLayout mNavigation, mThemeContentHost;
     private LinearLayout[] mThemeCategoryTiles;
     private int mThemeMode, mThemeColor, mPaletteStyle, mBackgroundStyle, mIconSizeChoice, mCustomAccentColor;
-    private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mThemeCategory;
-    private float mTextScale = 1f, mIconScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
+    private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mLineSpacingChoice, mPageInsetChoice, mThemeCategory;
+    private float mTextScale = 1f, mIconScale = 1f, mCardRadius = 24f, mCardSpacing = 14f, mLineSpacingScale = 1f, mPageInset = 16f;
     private boolean mFloatingNavigation = true, mShowAllNavLabels;
     private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
 # Replace the TextView declaration that owns the original log view. Do not
@@ -103,7 +103,7 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
+        home.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
 
         LinearLayout homeHeader = new LinearLayout(this);
         homeHeader.setGravity(Gravity.CENTER_VERTICAL);
@@ -192,7 +192,7 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout rootPage = new LinearLayout(this);
         rootPage.setOrientation(LinearLayout.VERTICAL);
-        rootPage.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
+        rootPage.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(rootPage, "终端");
 
         LinearLayout rootCard = card();
@@ -291,14 +291,14 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout modulePage = new LinearLayout(this);
         modulePage.setOrientation(LinearLayout.VERTICAL);
-        modulePage.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
+        modulePage.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(modulePage, "无线调试");
 
         LinearLayout wirelessIntro = card();
         wirelessIntro.addView(label("通过无线调试启动"));
         TextView wirelessDesc = uiText("通过无线调试启动适用于 Android 11 或以上版本。此方式无需连接电脑。由于系统限制，每次重新启动后都需要再次进行启动步骤。", 12, TXT_DIM, false);
         wirelessDesc.setPadding(0, dp(6), 0, dp(12));
-        wirelessDesc.setLineSpacing(dp(3), 1f);
+        wirelessDesc.setLineSpacing(dp(Math.round(3 * mLineSpacingScale)), mLineSpacingScale);
         wirelessIntro.addView(wirelessDesc);
         modulePage.addView(wirelessIntro, cardLp());
 
@@ -306,7 +306,7 @@ new_method = r'''    private View buildUi() {
         enableCard.addView(label("启用无线调试"));
         TextView enableDesc = uiText("在网络上搜索如何为您的机型启用“开发者选项”\n\n启用“开发者选项”和“USB 调试”\n\n进入“无线调试”\n\n启用“无线调试”", 13, TXT, false);
         enableDesc.setPadding(0, dp(8), 0, dp(12));
-        enableDesc.setLineSpacing(dp(4), 1f);
+        enableDesc.setLineSpacing(dp(Math.round(4 * mLineSpacingScale)), mLineSpacingScale);
         enableCard.addView(enableDesc);
         Button openDeveloper = smallBtn("打开开发者选项");
         openDeveloper.setOnClickListener(v -> {
@@ -320,7 +320,7 @@ new_method = r'''    private View buildUi() {
         pairing.addView(label("配对（仅需一次）"));
         TextView pairDesc = uiText("在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。本应用会显示可输入六位配对码的通知；请在通知中手动输入系统显示的配对码。", 13, TXT, false);
         pairDesc.setPadding(0, dp(7), 0, dp(12));
-        pairDesc.setLineSpacing(dp(4), 1f);
+        pairDesc.setLineSpacing(dp(Math.round(4 * mLineSpacingScale)), mLineSpacingScale);
         pairing.addView(pairDesc);
         Button pairButton = smallBtn("开始配对");
         pairButton.setOnClickListener(v -> startPairFlow());
@@ -350,14 +350,14 @@ new_method = r'''    private View buildUi() {
         // Keep an in-memory log buffer for diagnostic copy actions without a
         // separate tools/log panel on the wireless-debugging page.
         mLog = new TextView(this);
-        mLog.setTextSize(12);
+        mLog.setTextSize(12 * mTextScale);
         mLog.setTextColor(0xFFC3C7D0);
         mLog.setTypeface(Typeface.MONOSPACE);
         mLog.setTextIsSelectable(true);
 
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
+        settings.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(settings, "关于应用");
 
         LinearLayout aboutHeader = card();
@@ -627,6 +627,17 @@ new_method = r'''    private View buildUi() {
             case "自定义强调色": return "Custom accent";
             case "应用": return "Apply";
             case "恢复预设": return "Restore preset";
+            case "较小": return "Small";
+            case "较大": return "Large";
+            case "特大": return "Extra large";
+            case "超大": return "Maximum";
+            case "文字行距": return "Line spacing";
+            case "独立控制说明文字和列表摘要的行间距。": return "Adjust paragraph and list-summary spacing independently.";
+            case "页面左右边距": return "Page side margins";
+            case "窄边距": return "Narrow";
+            case "宽边距": return "Wide";
+            case "调整首页、无线调试和关于页面的内容左右留白。": return "Adjust horizontal content margins on all main pages.";
+            case "从较小到超大调整全局文字比例，包含标题、说明、按钮及终端日志。": return "Scale titles, descriptions, buttons and terminal logs from small to maximum.";
             case "通知权限设置": return "Notification settings";
             case "请允许本应用发送通知；配对码需要在本应用弹出的通知中手动输入。": return "Allow notifications, then enter the six-digit pairing code in this app's notification.";
             case "在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。本应用会显示可输入六位配对码的通知；请在通知中手动输入系统显示的配对码。": return "Start pairing here. Enable Wireless debugging, choose “Pair device with pairing code”, then enter the six-digit code in this app's notification.";
@@ -804,7 +815,7 @@ new_method = r'''    private View buildUi() {
         if (summary != null && !summary.isEmpty()) {
             TextView supporting = uiText(summary, 12, TXT_DIM, false);
             supporting.setGravity(Gravity.TOP);
-            supporting.setLineSpacing(dp(2), 1f);
+            supporting.setLineSpacing(dp(Math.round(2 * mLineSpacingScale)), mLineSpacingScale);
             supporting.setMaxLines(3);
             words.addView(supporting, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -1040,13 +1051,17 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         mCustomAccentColor = p.getInt("custom_accent_color", 0);
         mCardShapeChoice = p.getInt("card_shape", 1);
         mCardSpacingChoice = p.getInt("card_spacing", 1);
+        mLineSpacingChoice = p.getInt("line_spacing", 1);
+        mPageInsetChoice = p.getInt("page_inset", 1);
         mFloatingNavigation = p.getBoolean("floating_navigation", true);
         mShowAllNavLabels = p.getBoolean("show_all_nav_labels", false);
         mCompactTopBar = p.getBoolean("compact_top_bar", false);
         mHaptics = p.getBoolean("haptics", true);
         mHighContrast = p.getBoolean("high_contrast", false);
         mThemeCategory = p.getInt("theme_category", 0);
-        mTextScale = mTextSizeChoice == 0 ? 0.92f : (mTextSizeChoice == 2 ? 1.10f : 1.0f);
+        mTextScale = mTextSizeChoice == 0 ? 0.90f : (mTextSizeChoice == 1 ? 1.0f : (mTextSizeChoice == 2 ? 1.10f : (mTextSizeChoice == 3 ? 1.20f : 1.30f)));
+        mLineSpacingScale = mLineSpacingChoice == 0 ? 0.90f : (mLineSpacingChoice == 2 ? 1.15f : 1.0f);
+        mPageInset = mPageInsetChoice == 0 ? 12f : (mPageInsetChoice == 2 ? 22f : 16f);
         mIconScale = mIconSizeChoice == 0 ? 0.88f : (mIconSizeChoice == 2 ? 1.16f : 1.0f);
         mCardRadius = mCardShapeChoice == 0 ? 16f : (mCardShapeChoice == 2 ? 30f : 24f);
         mCardSpacing = mCardSpacingChoice == 0 ? 10f : (mCardSpacingChoice == 2 ? 19f : 14f);
@@ -1292,7 +1307,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         previewText.addView(swatches, swatchLp);
         TextView note = uiText("预览设置会应用到当前工具界面。", 11, TXT_DIM, false);
         note.setPadding(0, dp(5), 0, 0);
-        note.setLineSpacing(dp(2), 1f);
+        note.setLineSpacing(dp(Math.round(2 * mLineSpacingScale)), mLineSpacingScale);
         previewText.addView(note);
         preview.addView(previewText, new LinearLayout.LayoutParams(0, -2, 1f));
         LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, -2);
@@ -1396,9 +1411,17 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 break;
             case 2:
                 addThemeChoiceGroup(panel, "字体大小",
-                        new String[]{"紧凑", "标准", "宽松"}, mTextSizeChoice,
+                        new String[]{"较小", "标准", "较大", "特大", "超大"}, mTextSizeChoice,
                         index -> saveThemeInt("text_size", index));
-                panel.addView(uiText("调整文字比例，改变应用内主要文字的显示大小。", 12, TXT_DIM, false));
+                panel.addView(uiText("从较小到超大调整全局文字比例，包含标题、说明、按钮及终端日志。", 12, TXT_DIM, false));
+                addThemeChoiceGroup(panel, "文字行距",
+                        new String[]{"紧凑", "标准", "宽松"}, mLineSpacingChoice,
+                        index -> saveThemeInt("line_spacing", index));
+                panel.addView(uiText("独立控制说明文字和列表摘要的行间距。", 12, TXT_DIM, false));
+                addThemeChoiceGroup(panel, "页面左右边距",
+                        new String[]{"窄边距", "标准", "宽边距"}, mPageInsetChoice,
+                        index -> saveThemeInt("page_inset", index));
+                panel.addView(uiText("调整首页、无线调试和关于页面的内容左右留白。", 12, TXT_DIM, false));
                 addThemeChoiceGroup(panel, "图标大小",
                         new String[]{"紧凑", "标准", "宽松"}, mIconSizeChoice,
                         index -> saveThemeInt("icon_size", index));
@@ -1443,6 +1466,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                             .remove("card_spacing").remove("floating_navigation").remove("show_all_nav_labels")
                             .remove("compact_top_bar").remove("haptics").remove("high_contrast")
                             .remove("icon_size").remove("custom_accent_color")
+                            .remove("line_spacing").remove("page_inset")
                             .putBoolean("theme_open", true).apply();
                     recreate();
                 });
