@@ -72,10 +72,14 @@ field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuSta
     private float mTextScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
     private boolean mFloatingNavigation = true, mShowAllNavLabels;
     private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
-field_match = re.search(r"(?m)^\s*private\s+TextView\s+[^;]*\bmLog\b[^;]*\bmStateLine\b[^;]*\bmChip\b[^;]*\bmRootState\b[^;]*;", s)
+# Replace the TextView declaration that owns the original log view. Do not
+# assume the other fields are present or declared in a particular order.
+field_match = re.search(r"(?m)^\s*private\s+TextView\s+[^;]*\bmLog\b[^;]*;", s)
 if field_match is None:
-    raise SystemExit("Could not locate UI state fields by declaration")
-s = s[:field_match.start()] + field_new + s[field_match.end():]
+    field_match = re.search(r"(?m)^\s*TextView\s+[^;]*\bmLog\b[^;]*;", s)
+if field_match is None:
+    raise SystemExit("Could not locate the TextView declaration containing mLog")
+s = s[:field_match.start()] + "    " + field_new + s[field_match.end():]
 
 start = s.index("    private View buildUi() {")
 end = s.index("    private LinearLayout card() {", start)
