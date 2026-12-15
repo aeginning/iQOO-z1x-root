@@ -159,7 +159,7 @@ replacement = r"""
                 postPairResultNotification(false, diagnostic);
                 return;
             }
-            say("ADB 已确认无线调试配对成功：" + pairing);
+            say("ADB 已确认无线调试配对成功，退出码为 0：" + pairing);
             postPairResultNotification(true, "ADB 已确认配对成功。配对服务：" + pairing);
             String connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
             if (connect == null) {
