@@ -423,6 +423,9 @@ new_method = r'''    private View buildUi() {
         mThemePage.setVisibility(View.GONE);
         root.addView(mThemePage, new FrameLayout.LayoutParams(-1, -1));
         selectPage(getSharedPreferences("ui_preferences", MODE_PRIVATE).getInt("active_page", 0));
+        if (getSharedPreferences("ui_preferences", MODE_PRIVATE).getBoolean("theme_open", false)) {
+            openThemePage();
+        }
         return root;
     }
 
@@ -781,6 +784,8 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
         int[] pale = {0xFFBECDF4, 0xFFF4C9AA, 0xFFF3B9CD, 0xFFE0C5F2};
         int[] strong = {0xFF405C91, 0xFF875033, 0xFF963B61, 0xFF70508F};
         int[] darkPale = {0xFFD0DCFF, 0xFFFFD5B8, 0xFFFFC8D9, 0xFFEBD2FF};
+        int[] expressive = {0xFF8FCBFF, 0xFFFFAD78, 0xFFFF8FB8, 0xFFC69BFF};
+        int[] expressiveDark = {0xFFB6DFFF, 0xFFFFC49D, 0xFFFFB5D0, 0xFFD8BCFF};
         int accentIndex = Math.max(0, Math.min(3, mThemeColor));
         if (mPaletteStyle == 1) {
             ACCENT = dark ? 0xFFD5D7DE : 0xFFD9DCE4;
@@ -788,6 +793,9 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
         } else if (mPaletteStyle == 2) {
             ACCENT = dark ? darkPale[accentIndex] : pale[accentIndex];
             ACCENT2 = strong[accentIndex];
+        } else if (mPaletteStyle == 3) {
+            ACCENT = dark ? expressiveDark[accentIndex] : expressive[accentIndex];
+            ACCENT2 = dark ? expressive[accentIndex] : strong[accentIndex];
         } else {
             ACCENT = dark ? darkPale[accentIndex] : pale[accentIndex];
             ACCENT2 = dark ? pale[accentIndex] : strong[accentIndex];
@@ -876,10 +884,10 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
         LinearLayout phone = new LinearLayout(this);
         phone.setOrientation(LinearLayout.VERTICAL);
         phone.setPadding(dp(7), dp(8), dp(7), dp(8));
-        phone.setBackground(round(0xFF101318, 18));
-        TextView miniTitle = uiText("Root Tool", 8, 0xFFE6EAF3, true);
+        phone.setBackground(round(CARD, 18));
+        TextView miniTitle = uiText("Root Tool", 8, TXT, true);
         phone.addView(miniTitle);
-        TextView miniHero = uiText("Ready", 10, 0xFF263B5A, true);
+        TextView miniHero = uiText("Ready", 10, TXT, true);
         miniHero.setGravity(Gravity.CENTER);
         miniHero.setBackground(round(ACCENT, 9));
         LinearLayout.LayoutParams miniHeroLp = new LinearLayout.LayoutParams(-1, dp(42));
