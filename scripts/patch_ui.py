@@ -237,6 +237,42 @@ new_method = r'''    private View buildUi() {
         TextView terminalHint = uiText("输入命令并选择执行权限。Root 模式默认关闭。", 12, TXT_DIM, false);
         terminalHint.setPadding(0, dp(5), 0, dp(12));
         terminal.addView(terminalHint);
+
+        LinearLayout rootMode = new LinearLayout(this);
+        rootMode.setGravity(Gravity.CENTER_VERTICAL);
+        rootMode.setPadding(dp(12), dp(8), dp(10), dp(8));
+        rootMode.setBackground(round(CARD2, 16));
+        LinearLayout rootModeText = new LinearLayout(this);
+        rootModeText.setOrientation(LinearLayout.VERTICAL);
+        rootModeText.addView(uiText("Root Shell 执行", 14, TXT, true));
+        TextView rootModeHint = uiText(
+                getSharedPreferences("ui_preferences", MODE_PRIVATE).getBoolean("root_shell_enabled", false)
+                        ? "Root Shell 已启用；执行命令将尝试使用 Root 权限。"
+                        : "默认关闭；仅在确有需要且设备已具备 Root 时启用。",
+                11, TXT_DIM, false);
+        rootModeHint.setPadding(0, dp(3), 0, 0);
+        rootModeText.addView(rootModeHint);
+        rootMode.addView(rootModeText, new LinearLayout.LayoutParams(0, -2, 1f));
+        mRootSw = new android.widget.CheckBox(this);
+        mRootSw.setText("");
+        mRootSw.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT2));
+        mRootSw.setChecked(getSharedPreferences("ui_preferences", MODE_PRIVATE)
+                .getBoolean("root_shell_enabled", false));
+        mRootSw.setContentDescription(tr("使用 Root 权限"));
+        mRootSw.setOnCheckedChangeListener((button, checked) -> {
+            getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                    .putBoolean("root_shell_enabled", checked).apply();
+            rootModeHint.setText(tr(checked
+                    ? "Root Shell 已启用；执行命令将尝试使用 Root 权限。"
+                    : "默认关闭；仅在确有需要且设备已具备 Root 时启用。"));
+            if (mHaptics) button.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        });
+        rootMode.addView(mRootSw, new LinearLayout.LayoutParams(-2, -2));
+        rootMode.setOnClickListener(v -> mRootSw.setChecked(!mRootSw.isChecked()));
+        LinearLayout.LayoutParams rootModeLp = new LinearLayout.LayoutParams(-1, -2);
+        rootModeLp.bottomMargin = dp(10);
+        terminal.addView(rootMode, rootModeLp);
+
         mCmd = new EditText(this);
         mCmd.setHint(tr("例如：id   /   getenforce   /   ls /data/adb"));
         mCmd.setTextSize(13);
@@ -607,6 +643,9 @@ new_method = r'''    private View buildUi() {
             case "🔴 未运行": return "🔴 Not running";
             case "🟢 ADB Shell 可用": return "🟢 ADB Shell ready";
             case "🔴 尚无 Shell 通道": return "🔴 No Shell connection";
+            case "Root Shell 执行": return "Run commands as Root";
+            case "Root Shell 已启用；执行命令将尝试使用 Root 权限。": return "Root Shell is enabled; commands will attempt Root execution.";
+            case "默认关闭；仅在确有需要且设备已具备 Root 时启用。": return "Off by default. Enable only when needed and the device has Root access.";
             case "当前方案：": return "Current scheme: ";
             case "更改方案 ▴": return "Change scheme ▴";
             case " · 更改方案 ▾": return " · Change scheme ▾";
@@ -1696,8 +1735,10 @@ if s.count("private void selectPage(int index)") != 1:
 terminal_start = new_method.index("        LinearLayout rootPage = new LinearLayout(this);")
 terminal_end = new_method.index("        LinearLayout modulePage = new LinearLayout(this);", terminal_start)
 terminal_ui = new_method[terminal_start:terminal_end]
-if "使用 Root 权限" in terminal_ui or "mRootSw = new android.widget.CheckBox(this);" in terminal_ui:
-    raise SystemExit("Terminal Root checkbox removal check failed")
+if "使用 Root 权限" not in terminal_ui or "mRootSw = new android.widget.CheckBox(this);" not in terminal_ui:
+    raise SystemExit("Terminal Root execution switch is missing")
+if "addRootSwitchRow(" in s:
+    raise SystemExit("Legacy About-page Root switch must remain removed")
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
 # Route the selected command path through the active authorization method.
