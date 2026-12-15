@@ -146,32 +146,18 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout spec = card();
         spec.setPadding(dp(16), dp(4), dp(16), dp(4));
-        addSpecRow(spec, "管理器版本", "临时 Root 工具");
         addSpecRow(spec, "内核版本", safeProperty("os.version"));
-        addSpecRow(spec, "内核适配", "K40 / K40S / K30 Pro");
+        addSpecRow(spec, "适配的型号", "K40 / K40S / K30 Pro");
         addSpecRow(spec, "提权方式", "GL12 + Shizuku");
-        addSpecRow(spec, "设备型号", android.os.Build.MODEL);
+        addSpecRow(spec, "设备型号", currentDeviceModel());
         addSpecRow(spec, "系统版本", "Android " + android.os.Build.VERSION.RELEASE);
         addSpecRow(spec, "系统指纹", android.os.Build.FINGERPRINT);
         home.addView(spec, cardLp());
 
-        LinearLayout security = card();
-        addSpecRow(security, "SELinux 状态", "可在 Shell 中查询");
-        addSpecRow(security, "Seccomp 状态", "系统默认");
-        home.addView(security, cardLp());
-
-        LinearLayout support = new LinearLayout(this);
-        support.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(support, "♥", "支持开发", "SukiSU Nova 保持开源，可前往官方仓库了解项目", "›", true, false,
-                v -> openOfficialRepository());
-        addMenuRow(support, "▤", "了解 SukiSU", "查看内核模块及管理器的官方说明", "›", false, true,
-                v -> openOfficialRepository());
-        home.addView(support, cardLp());
-
         LinearLayout rootPage = new LinearLayout(this);
         rootPage.setOrientation(LinearLayout.VERTICAL);
         rootPage.setPadding(dp(16), dp(12), dp(16), dp(108));
-        addPageTitle(rootPage, "超级用户");
+        addPageTitle(rootPage, "终端");
 
         LinearLayout rootCard = card();
         rootCard.addView(label("临时 Root"));
@@ -225,18 +211,7 @@ new_method = r'''    private View buildUi() {
         LinearLayout modulePage = new LinearLayout(this);
         modulePage.setOrientation(LinearLayout.VERTICAL);
         modulePage.setPadding(dp(16), dp(12), dp(16), dp(108));
-        addPageTitle(modulePage, "模块与工具");
-
-        LinearLayout moduleCard = card();
-        moduleCard.addView(label("内核模块"));
-        TextView moduleDesc = uiText("SukiSU 兼容内核模块随工具内置。实际加载目标由当前内核版本自动判断。", 12, TXT_DIM, false);
-        moduleDesc.setPadding(0, dp(6), 0, dp(12));
-        moduleDesc.setLineSpacing(dp(2), 1f);
-        moduleCard.addView(moduleDesc);
-        addSpecRow(moduleCard, "模块文件", "kernelsu-thyme.ko");
-        addSpecRow(moduleCard, "适配设备", "K40 / K40S / K30 Pro");
-        addSpecRow(moduleCard, "配套脚本", "ksu-setup.sh");
-        modulePage.addView(moduleCard, cardLp());
+        addPageTitle(modulePage, "无线调试");
 
         LinearLayout pairing = card();
         pairing.addView(label("无线调试配对"));
@@ -245,7 +220,7 @@ new_method = r'''    private View buildUi() {
         pairDesc.setLineSpacing(dp(2), 1f);
         pairing.addView(pairDesc);
 
-        String[] stepNames = {"检测 ADB 端口", "检测配对状态", "连接 ADB 服务", "验证连接状态", "检查现有服务"};
+        String[] stepNames = {"检测 ADB 端口", "无线调试配对"};
         mStepViews = new TextView[5];
         mStepDots = new TextView[5];
         for (int i = 0; i < stepNames.length; i++) {
@@ -295,35 +270,13 @@ new_method = r'''    private View buildUi() {
         pairing.addView(pairButton, pairButtonLp);
         modulePage.addView(pairing, cardLp());
 
-        LinearLayout logs = card();
-        logs.addView(label("运行日志"));
-        TextView logSub = uiText("执行记录与诊断信息", 11, TXT_DIM, false);
-        logSub.setPadding(0, dp(4), 0, dp(8));
-        logs.addView(logSub);
-        ScrollView logScroll = new ScrollView(this);
+        // Keep an in-memory log buffer for diagnostic copy actions without a
+        // separate tools/log panel on the wireless-debugging page.
         mLog = new TextView(this);
         mLog.setTextSize(12);
         mLog.setTextColor(0xFFC3C7D0);
         mLog.setTypeface(Typeface.MONOSPACE);
         mLog.setTextIsSelectable(true);
-        mLog.setPadding(dp(12), dp(12), dp(12), dp(12));
-        mLog.setBackground(round(0xFF171A1F, 12));
-        logScroll.addView(mLog);
-        logs.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(210)));
-        LinearLayout logActions = new LinearLayout(this);
-        logActions.setPadding(0, dp(10), 0, 0);
-        mExport = smallBtn("复制日志");
-        mExport.setOnClickListener(v -> copyLog());
-        mExport.setOnLongClickListener(v -> { exportLog(); return true; });
-        logActions.addView(mExport, new LinearLayout.LayoutParams(0, dp(44), 1f));
-        View actionGap = new View(this);
-        logActions.addView(actionGap, new LinearLayout.LayoutParams(dp(8), 1));
-        mVerify = smallBtn("复制命令");
-        mVerify.setOnClickListener(v -> copyCmd());
-        mVerify.setOnLongClickListener(v -> { verify(); return true; });
-        logActions.addView(mVerify, new LinearLayout.LayoutParams(0, dp(44), 1f));
-        logs.addView(logActions);
-        modulePage.addView(logs, cardLp());
 
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
@@ -388,7 +341,7 @@ new_method = r'''    private View buildUi() {
                 createPage(modulePage), createPage(settings)
         };
         mPages = pages;
-        String[] navNames = {"主页", "超级用户", "模块", "关于应用"};
+        String[] navNames = {"主页", "终端", "无线调试", "关于应用"};
         String[] navGlyphs = {"⌂", "⬡", "✣", "⚙"};
         LinearLayout navigation = new LinearLayout(this);
         navigation.setOrientation(LinearLayout.HORIZONTAL);
@@ -501,6 +454,9 @@ new_method = r'''    private View buildUi() {
             case "内核适配": return "Kernel support";
             case "提权方式": return "Privilege method";
             case "设备型号": return "Device model";
+            case "适配的型号": return "Compatible models";
+            case "终端": return "Terminal";
+            case "无线调试": return "Wireless debugging";
             case "系统版本": return "Android version";
             case "系统指纹": return "Build fingerprint";
             case "SELinux 状态": return "SELinux status";
@@ -508,14 +464,14 @@ new_method = r'''    private View buildUi() {
             case "系统默认": return "System default";
             case "支持开发": return "Support development";
             case "了解 SukiSU": return "About SukiSU";
-            case "超级用户": return "Superuser";
+            case "超级用户": return "Terminal";
             case "等待 Shizuku 授权": return "Waiting for Shizuku";
             case "开始提权": return "Start";
             case "Shell 终端": return "Shell terminal";
             case "输入命令并选择执行权限。Root 模式默认关闭。": return "Enter a command and choose permissions. Root mode is off by default.";
             case "使用 Root 权限": return "Run with Root";
             case "执行命令": return "Run command";
-            case "模块与工具": return "Modules & tools";
+            case "模块与工具": return "Wireless debugging";
             case "内核模块": return "Kernel module";
             case "无线调试配对": return "Wireless debugging pairing";
             case "运行日志": return "Runtime log";
@@ -531,9 +487,7 @@ new_method = r'''    private View buildUi() {
             case "应用性质": return "App type";
             case "独立工具，非 SukiSU Nova 官方管理器": return "Independent utility, not the official SukiSU Nova manager";
             case "上游项目": return "Upstream project";
-            case "无线调试连接端口（非配对端口）": return "Wireless debugging connect port (not pairing port)";
             case "使用已填写信息进行配对": return "Pair using entered details";
-            case "配对后连接 ADB": return "Connect ADB after pairing";
             case "查看 SukiSU Nova 官方源码与项目说明": return "View the official SukiSU Nova source and project information";
             case "颜色": return "Color";
             case "背景": return "Background";
@@ -749,6 +703,38 @@ new_method = r'''    private View buildUi() {
         drawable.setCornerRadii(new float[]{dp(top), dp(top), dp(top), dp(top),
                 dp(bottom), dp(bottom), dp(bottom), dp(bottom)});
         return drawable;
+    }
+
+    private String currentDeviceModel() {
+        String[] keys = {"ro.vivo.market.name", "ro.product.marketname",
+                "ro.product.odm.model", "ro.product.system.model", "ro.product.model"};
+        for (String key : keys) {
+            String value = readDeviceProperty(key);
+            if (value != null && !value.trim().isEmpty()
+                    && !"unknown".equalsIgnoreCase(value.trim())
+                    && !value.trim().equalsIgnoreCase(android.os.Build.DEVICE)) {
+                return value.trim();
+            }
+        }
+        String model = android.os.Build.MODEL;
+        if (model != null && !model.trim().isEmpty()) return model.trim();
+        return android.os.Build.DEVICE == null ? "未知" : android.os.Build.DEVICE;
+    }
+
+    private String readDeviceProperty(String key) {
+        java.lang.Process process = null;
+        try {
+            process = Runtime.getRuntime().exec(new String[]{"getprop", key});
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(process.getInputStream()));
+            String value = reader.readLine();
+            reader.close();
+            process.destroy();
+            return value;
+        } catch (Throwable ignored) {
+            if (process != null) process.destroy();
+            return null;
+        }
     }
 
     private String safeProperty(String key) {
@@ -1151,27 +1137,7 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
 '''
 s = s[:start] + new_method + helpers + s[end:]
 
-# Fix pairing input handling, avoid a hard-coded ADB connect port, and quote
-# commands safely when writing them to the temporary root-command channel.
-source_field_old = "private EditText mCmd, mPairPort, mPairCode;"
-source_field_new = "private EditText mCmd, mPairPort, mPairCode, mConnectPort;"
-if s.count(source_field_old) != 1:
-    raise SystemExit("Could not locate pairing input fields")
-s = s.replace(source_field_old, source_field_new, 1)
-
-pair_ui_old = """        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
-                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        EditText[] pairFields = {mPairPort, mPairCode};"""
-pair_ui_new = """        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
-                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        mConnectPort = new EditText(this);
-        mConnectPort.setHint(tr("无线调试连接端口（非配对端口）"));
-        mConnectPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        EditText[] pairFields = {mPairPort, mPairCode, mConnectPort};"""
-if s.count(pair_ui_old) != 1:
-    raise SystemExit("Could not locate wireless pairing input block")
-s = s.replace(pair_ui_old, pair_ui_new, 1)
-
+# Keep the pairing screen limited to the pairing port and six-digit code.
 pair_method_old = """    private void doPair() {
         final String port = mPairPort.getText().toString().trim();
         final String code = mPairCode.getText().toString().trim();
@@ -1203,42 +1169,23 @@ pair_method_old = """    private void doPair() {
 pair_method_new = """    private void doPair() {
         final String port = mPairPort.getText().toString().trim();
         final String code = mPairCode.getText().toString().trim();
-        final String connectPort = mConnectPort.getText().toString().trim();
         if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
             toast("配对端口必须是 1–65535 的数字"); return;
         }
         if (!code.matches("[0-9]{6}")) {
             toast("配对码必须为 6 位数字"); return;
         }
-        if (!connectPort.isEmpty() &&
-                (!connectPort.matches("[0-9]{1,5}") || Integer.parseInt(connectPort) < 1 || Integer.parseInt(connectPort) > 65535)) {
-            toast("连接端口必须是 1–65535 的数字"); return;
-        }
-        say("— 无线配对 —");
+        say("— 无线调试配对 —");
         new Thread(() -> {
             if (!ensureAdb()) { say("ADB 未能正确部署，已停止配对"); return; }
-            step(0, true, "配对端口 " + port);
+            step(0, true, "ADB 已就绪");
             String out = shOut("/data/local/tmp/adb pair 127.0.0.1:" + port + " " + code);
             boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
-            step(1, paired, paired ? "已配对" : "配对失败");
-            if (!paired) { say("配对输出：" + out); return; }
-            say("无线调试配对成功");
-            if (connectPort.isEmpty()) {
-                say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后再次执行配对连接。配对端口与连接端口通常不同。");
-                return;
-            }
-            String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:" + connectPort);
-            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
-            step(2, connected, connected ? "连接成功" : "连接失败");
-            if (!connected) { say("ADB connect 输出：" + conn); return; }
-            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:" + connectPort + " shell id");
-            boolean ok2 = id != null && id.contains("uid=");
-            step(3, ok2, ok2 ? "验证通过" : "验证失败");
-            if (ok2) say("adb shell: " + id.trim());
-            step(4, ok2, ok2 ? "已完成" : "未验证");
-            say(ok2 ? "无线调试连接已验证" : "已连接但 shell 验证未通过");
+            step(1, paired, paired ? "配对成功" : "配对失败");
+            say(paired ? "无线调试配对成功" : "配对失败：" + out);
         }, "pair").start();
     }"""
+
 pair_method_start = s.find("    private void doPair() {")
 pair_method_end = s.find("    private void runCmd() {", pair_method_start)
 if pair_method_start < 0 or pair_method_end < 0:
@@ -1351,73 +1298,6 @@ reboot_new = """    private void scheduleReboot(String why) {
 if s.count(reboot_old) != 1:
     raise SystemExit("Could not locate automatic reboot implementation")
 s = s.replace(reboot_old, reboot_new, 1)
-
-# Track successful pairing separately from the later ADB connect phase.
-const_pair_field_old = "private boolean mPairPending = false;"
-const_pair_field_new = "private boolean mPairPending = false;\n    private volatile boolean mPairSucceeded;"
-if s.count(const_pair_field_old) != 1:
-    raise SystemExit("Could not locate pairing state field")
-s = s.replace(const_pair_field_old, const_pair_field_new, 1)
-
-pair_button_anchor = """        pairing.addView(pairButton, pairButtonLp);
-        modulePage.addView(pairing, cardLp());"""
-pair_button_replacement = """        pairing.addView(pairButton, pairButtonLp);
-        Button pairNowButton = smallBtn("使用已填写信息进行配对");
-        pairNowButton.setOnClickListener(v -> doPair());
-        LinearLayout.LayoutParams pairNowLp = new LinearLayout.LayoutParams(-1, dp(46));
-        pairNowLp.topMargin = dp(8);
-        pairing.addView(pairNowButton, pairNowLp);
-        Button connectButton = smallBtn("配对后连接 ADB");
-        connectButton.setOnClickListener(v -> connectAdb());
-        LinearLayout.LayoutParams connectButtonLp = new LinearLayout.LayoutParams(-1, dp(46));
-        connectButtonLp.topMargin = dp(8);
-        pairing.addView(connectButton, connectButtonLp);
-        modulePage.addView(pairing, cardLp());"""
-if s.count(pair_button_anchor) != 1:
-    raise SystemExit("Could not locate pairing button insertion point")
-s = s.replace(pair_button_anchor, pair_button_replacement, 1)
-
-# The successful pairing state is retained so a separate connection step does not
-# attempt to reuse an already-consumed six-digit pairing code.
-s = s.replace(
-    'say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后再次执行配对连接。配对端口与连接端口通常不同。");',
-    'mPairSucceeded = true;\n                say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后点击“配对后连接 ADB”。配对端口与连接端口通常不同。");',
-    1
-)
-s = s.replace(
-    'String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:" + connectPort);\n            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));\n            step(2, connected, connected ? "连接成功" : "连接失败");\n            if (!connected) { say("ADB connect 输出：" + conn); return; }\n            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:" + connectPort + " shell id");\n            boolean ok2 = id != null && id.contains("uid=");\n            step(3, ok2, ok2 ? "验证通过" : "验证失败");\n            if (ok2) say("adb shell: " + id.trim());\n            step(4, ok2, ok2 ? "已完成" : "未验证");\n            say(ok2 ? "无线调试连接已验证" : "已连接但 shell 验证未通过");',
-    'mPairSucceeded = true;\n            connectAdbToPort(connectPort);',
-    1
-)
-
-connect_method = """    private void connectAdb() {
-        final String port = mConnectPort.getText().toString().trim();
-        if (!mPairSucceeded) { toast("请先完成无线调试配对"); return; }
-        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
-            toast("请输入无线调试主页面显示的连接端口"); return;
-        }
-        new Thread(() -> connectAdbToPort(port), "adb-connect").start();
-    }
-
-    private void connectAdbToPort(String port) {
-        if (!ensureAdb()) { say("ADB 未能正确部署，无法连接"); return; }
-        String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:" + port);
-        boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
-        step(2, connected, connected ? "连接成功" : "连接失败");
-        if (!connected) { say("ADB connect 输出：" + conn); return; }
-        String id = shOut("/data/local/tmp/adb -s 127.0.0.1:" + port + " shell id");
-        boolean verified = id != null && id.contains("uid=");
-        step(3, verified, verified ? "验证通过" : "验证失败");
-        if (verified) say("adb shell: " + id.trim());
-        step(4, verified, verified ? "已完成" : "未验证");
-        say(verified ? "无线调试连接已验证" : "已连接但 shell 验证未通过");
-    }
-
-"""
-run_cmd_anchor = """    private String shellQuote(String value) {"""
-if s.count(run_cmd_anchor) != 1:
-    raise SystemExit("Could not locate shellQuote insertion point")
-s = s.replace(run_cmd_anchor, connect_method + run_cmd_anchor, 1)
 
 # Do not include notification body in logs; it may contain the pairing code.
 grab_log_old = """        say("通知抓取: 端口=" + p + " 配对码=" + c
