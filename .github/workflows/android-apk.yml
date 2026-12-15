@@ -45,6 +45,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Unlock-MaterialYou-${{ github.run_number }}
-          path: out/Unlock-MaterialYou.apk
+          path: out/Unlock-MaterialYou-unsigned.apk
           if-no-files-found: error
           retention-days: 30
