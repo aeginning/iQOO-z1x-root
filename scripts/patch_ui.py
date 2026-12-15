@@ -1334,6 +1334,97 @@ if s.count(reboot_old) != 1:
     raise SystemExit("Could not locate automatic reboot implementation")
 s = s.replace(reboot_old, reboot_new, 1)
 
+# Track successful pairing separately from the later ADB connect phase.
+const_pair_field_old = "private boolean mPairPending = false;"
+const_pair_field_new = "private boolean mPairPending = false;\n    private boolean mPairSucceeded;"
+if s.count(const_pair_field_old) != 1:
+    raise SystemExit("Could not locate pairing state field")
+s = s.replace(const_pair_field_old, const_pair_field_new, 1)
+
+pair_button_anchor = """        pairing.addView(pairButton, pairButtonLp);
+        modulePage.addView(pairing, cardLp());"""
+pair_button_replacement = """        pairing.addView(pairButton, pairButtonLp);
+        Button connectButton = smallBtn("配对后连接 ADB");
+        connectButton.setOnClickListener(v -> connectAdb());
+        LinearLayout.LayoutParams connectButtonLp = new LinearLayout.LayoutParams(-1, dp(46));
+        connectButtonLp.topMargin = dp(8);
+        pairing.addView(connectButton, connectButtonLp);
+        modulePage.addView(pairing, cardLp());"""
+if s.count(pair_button_anchor) != 1:
+    raise SystemExit("Could not locate pairing button insertion point")
+s = s.replace(pair_button_anchor, pair_button_replacement, 1)
+
+# The successful pairing state is retained so a separate connection step does not
+# attempt to reuse an already-consumed six-digit pairing code.
+s = s.replace(
+    'say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后再次执行配对连接。配对端口与连接端口通常不同。");',
+    'mPairSucceeded = true;\n                say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后点击“配对后连接 ADB”。配对端口与连接端口通常不同。");',
+    1
+)
+s = s.replace(
+    'String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:" + connectPort);\n            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));\n            step(2, connected, connected ? "连接成功" : "连接失败");\n            if (!connected) { say("ADB connect 输出：" + conn); return; }\n            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:" + connectPort + " shell id");\n            boolean ok2 = id != null && id.contains("uid=");\n            step(3, ok2, ok2 ? "验证通过" : "验证失败");\n            if (ok2) say("adb shell: " + id.trim());\n            step(4, ok2, ok2 ? "已完成" : "未验证");\n            say(ok2 ? "无线调试连接已验证" : "已连接但 shell 验证未通过");',
+    'mPairSucceeded = true;\n            connectAdbToPort(connectPort);',
+    1
+)
+
+connect_method = """    private void connectAdb() {
+        final String port = mConnectPort.getText().toString().trim();
+        if (!mPairSucceeded) { toast("请先完成无线调试配对"); return; }
+        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
+            toast("请输入无线调试主页面显示的连接端口"); return;
+        }
+        new Thread(() -> connectAdbToPort(port), "adb-connect").start();
+    }
+
+    private void connectAdbToPort(String port) {
+        if (!ensureAdb()) { say("ADB 未能正确部署，无法连接"); return; }
+        String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:" + port);
+        boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
+        step(2, connected, connected ? "连接成功" : "连接失败");
+        if (!connected) { say("ADB connect 输出：" + conn); return; }
+        String id = shOut("/data/local/tmp/adb -s 127.0.0.1:" + port + " shell id");
+        boolean verified = id != null && id.contains("uid=");
+        step(3, verified, verified ? "验证通过" : "验证失败");
+        if (verified) say("adb shell: " + id.trim());
+        step(4, verified, verified ? "已完成" : "未验证");
+        say(verified ? "无线调试连接已验证" : "已连接但 shell 验证未通过");
+    }
+
+"""
+run_cmd_anchor = """    private String shellQuote(String value) {"""
+if s.count(run_cmd_anchor) != 1:
+    raise SystemExit("Could not locate shellQuote insertion point")
+s = s.replace(run_cmd_anchor, connect_method + run_cmd_anchor, 1)
+
+# Do not include notification body in logs; it may contain the pairing code.
+grab_log_old = """        say("通知抓取: 端口=" + p + " 配对码=" + c
+            + (PairCodeListener.lastText != null ? " | " + PairCodeListener.lastText : ""));"""
+grab_log_new = """        say("通知抓取: 端口=" + p + " 配对码=" + (c == null ? "无" : "已隐藏"));"""
+if s.count(grab_log_old) == 1:
+    s = s.replace(grab_log_old, grab_log_new, 1)
+
+# Restrict notification parsing to actual wireless-debugging pairing notices.
+listener_path = Path("app/src/com/unlock/tool/PairCodeListener.java")
+if listener_path.is_file():
+    listener = listener_path.read_text(encoding="utf-8")
+    old_filter = """            boolean looksPairing = all.contains("配对") || all.contains("pair")
+                    || pkg.contains("settings") || pkg.contains("android");"""
+    new_filter = """            String lower = all.toLowerCase(java.util.Locale.ROOT);
+            boolean looksPairing = lower.contains("配对") || lower.contains("pair")
+                    || lower.contains("wireless debugging") || lower.contains("无线调试");
+            if (!looksPairing || !(pkg.contains("settings") || pkg.equals("android"))) return;"""
+    if listener.count(old_filter) != 1:
+        raise SystemExit("Could not locate broad notification pairing filter")
+    listener = listener.replace(old_filter, new_filter, 1)
+    listener = listener.replace(
+        '            lastText = all.trim();',
+        '            lastText = "无线调试配对通知";',
+        1
+    )
+    listener_path.write_text(listener, encoding="utf-8")
+else:
+    raise SystemExit("PairCodeListener.java not found after source extraction")
+
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
     ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\n        l.setBackground(round(CARD, 24));",
