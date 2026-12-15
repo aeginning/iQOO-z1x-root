@@ -17,19 +17,12 @@ replacement = r"""
     private static final int PAIR_NOTIFICATION_ID = 7106;
     private static final String PAIR_CHANNEL_ID = "wireless_pair_code";
 
+    private void grabPair() { startPairFlow(); }
+
     private void startPairFlow() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("选择配对方式")
-                .setMessage("选择独立的执行通道：Shizuku，或本机 ADB 直连。两种方式均不需要 Root。")
-                .setPositiveButton("Shizuku 方案", (d, w) -> {
-                    getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().putString("pair_mode", "shizuku").apply();
-                    beginPairFlow();
-                })
-                .setNegativeButton("本机 ADB 直连", (d, w) -> {
-                    getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().putString("pair_mode", "direct").apply();
-                    beginPairFlow();
-                })
-                .setNeutralButton("取消", null).show();
+        getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
+                .putString("pair_mode", "direct").remove(PAIR_CODE_KEY).apply();
+        beginPairFlow();
     }
 
     private void beginPairFlow() {
@@ -155,8 +148,8 @@ replacement = r"""
     }
 
     private File localAdbFile() throws Exception {
-        File dir = getCodeCacheDir();
-        if (dir == null) throw new Exception("无法访问应用代码缓存目录");
+        File dir = getFilesDir();
+        if (dir == null) throw new Exception("无法访问应用私有目录");
         File adb = new File(dir, "adb");
         if (!adb.exists() || adb.length() == 0) copyAsset("adb", adb);
         if (!adb.setExecutable(true, true) && !adb.canExecute())
@@ -185,19 +178,12 @@ replacement = r"""
     }
 
     private String runPairCommand(String command) {
-        String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
-        if ("direct".equals(mode)) return localAdbOut(command);
-        return shOut(command);
+        return localAdbOut(command);
     }
 
     private String runAdbWithExitCode(String command) {
-        String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
-        if ("direct".equals(mode)) {
-            try { localAdbFile(); }
-            catch (Throwable t) { return "本机 ADB 初始化失败：" + t; }
-        } else if (!ensureAdb()) {
-            return "Shizuku 初始化失败。请启动 Shizuku 并授予本应用权限，或改选本机 ADB 直连。";
-        }
+        try { localAdbFile(); }
+        catch (Throwable t) { return "本机 ADB 初始化失败：" + t; }
         String output = runPairCommand(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
         return output == null ? "ADB 无返回内容" : output;
     }
@@ -246,19 +232,41 @@ replacement = r"""
                 postPairResultNotification(false, diagnostic);
                 return;
             }
-            say("ADB 已确认无线调试配对成功，退出码为 0：" + pairing);
-            postPairResultNotification(true, "ADB 已确认配对成功。配对服务：" + pairing);
+            say("ADB 已确认无线调试配对成功，正在建立 Shell 通道：" + pairing);
             String connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
             if (connect == null) {
                 mdns = runPairCommand("/data/local/tmp/adb mdns services");
                 connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
             }
-            if (connect != null) {
-                String conn = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(connect));
-                say("ADB 连接服务 " + connect + "，结果：" + conn);
-            } else {
-                say("配对成功，但尚未发现 ADB 连接服务；配对凭据已保存");
+            if (connect == null) {
+                mAdbEndpoint = "";
+                mAdbShellReady = false;
+                mUI.post(this::refreshExecutionSchemePicker);
+                postPairResultNotification(false, "配对成功，但没有发现无线调试连接服务；尚未建立 Shell 通道。请保持无线调试开启后重试。");
+                return;
             }
+            String conn = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(connect));
+            boolean connected = adbCommandSucceeded(conn) &&
+                    (conn.toLowerCase(java.util.Locale.ROOT).contains("connected") ||
+                     conn.toLowerCase(java.util.Locale.ROOT).contains("already"));
+            if (!connected) {
+                mAdbEndpoint = "";
+                mAdbShellReady = false;
+                mUI.post(this::refreshExecutionSchemePicker);
+                postPairResultNotification(false, "配对成功，但 ADB connect 未成功：" + conn);
+                return;
+            }
+            String identity = runAdbWithExitCode("/data/local/tmp/adb -s " +
+                    shellQuote(connect) + " shell id");
+            mAdbEndpoint = connect;
+            mAdbShellReady = adbCommandSucceeded(identity) && identity.contains("uid=2000");
+            mUI.post(this::refreshExecutionSchemePicker);
+            if (!mAdbShellReady) {
+                postPairResultNotification(false, "ADB 已连接，但 Shell 身份验证未通过。返回：" + identity);
+                return;
+            }
+            say("无线调试 Shell 已验证：" + identity);
+            postPairResultNotification(true, "ADB Shell 通道已验证（uid=shell）。注意：这不是 Root 权限。");
             ((android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE))
                     .cancel(PAIR_NOTIFICATION_ID);
         }, "wireless-pair").start();
