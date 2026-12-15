@@ -52,7 +52,7 @@ new_method = r'''    private View buildUi() {
         homeHeader.addView(store, new LinearLayout.LayoutParams(dp(44), dp(44)));
         store.setOnClickListener(v -> openOfficialRepository());
 
-        TextView appTitle = uiText("SukiSU Nova", 31, TXT, false);
+        TextView appTitle = uiText("临时 Root 工具", 27, TXT, false);
         LinearLayout.LayoutParams appTitleLp = new LinearLayout.LayoutParams(0, -2, 1f);
         appTitleLp.leftMargin = dp(14);
         homeHeader.addView(appTitle, appTitleLp);
@@ -197,7 +197,7 @@ new_method = r'''    private View buildUi() {
         LinearLayout modulePage = new LinearLayout(this);
         modulePage.setOrientation(LinearLayout.VERTICAL);
         modulePage.setPadding(dp(16), dp(12), dp(16), dp(108));
-        addPageTitle(modulePage, "模块");
+        addPageTitle(modulePage, "模块与工具");
 
         LinearLayout moduleCard = card();
         moduleCard.addView(label("内核模块"));
@@ -302,42 +302,6 @@ new_method = r'''    private View buildUi() {
         settings.setPadding(dp(16), dp(12), dp(16), dp(108));
         addPageTitle(settings, "设置");
 
-        LinearLayout general = new LinearLayout(this);
-        general.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(general, "▤", "界面风格", "选择应用的界面风格", "Material", true, false,
-                v -> toast("当前版本使用 Material 深色界面"));
-        addMenuRow(general, "◎", "语言", "选择应用显示语言", "跟随系统", false, false,
-                v -> toast("当前版本跟随系统语言"));
-        addMenuRow(general, "●", "主题设置", "自定义更多主题选项", "›", false, false,
-                v -> toast("当前版本采用固定蓝灰色 Material 配色"));
-        addMenuRow(general, "▣", "主题商店", "浏览 SukiSU Nova 官方项目", "›", false, true,
-                v -> openOfficialRepository());
-        settings.addView(general, cardLp());
-
-        LinearLayout profile = new LinearLayout(this);
-        profile.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(profile, "▤", "App Profile 模板", "当前工具采用固定的临时提权流程", "›", true, true,
-                v -> toast("当前工具不提供 App Profile 模板"));
-        settings.addView(profile, cardLp());
-
-        LinearLayout extensions = new LinearLayout(this);
-        extensions.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(extensions, "▦", "拓展功能", "GL12 内核提权与 Shizuku 通道", "›", true, true,
-                v -> selectPage(1));
-        settings.addView(extensions, cardLp());
-
-        LinearLayout tools = new LinearLayout(this);
-        tools.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(tools, "▦", "工具", "无线调试配对、Shell 与运行日志", "›", true, true,
-                v -> selectPage(2));
-        settings.addView(tools, cardLp());
-
-        LinearLayout rootPrefs = new LinearLayout(this);
-        rootPrefs.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(rootPrefs, "◷", "临时 Root 默认时长", "提权仅在当前运行周期有效，重启后失效", "本次会话", true, true,
-                v -> toast("临时 Root 不设置固定时长；设备重启后失效"));
-        settings.addView(rootPrefs, cardLp());
-
         LinearLayout securityPrefs = new LinearLayout(this);
         securityPrefs.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(securityPrefs, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
@@ -352,10 +316,11 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout diagnostics = new LinearLayout(this);
         diagnostics.setOrientation(LinearLayout.VERTICAL);
-        addMenuRow(diagnostics, "▧", "发送日志", "复制运行日志，便于问题诊断", "›", true, false,
+        addMenuRow(diagnostics, "▧", "复制运行日志", "复制运行记录用于问题诊断", "›", true, false,
                 v -> copyLog());
-        addMenuRow(diagnostics, "ⓘ", "关于", "临时 Root 工具 · SukiSU Nova 兼容方案", "›", false, true,
+        addMenuRow(diagnostics, "ⓘ", "兼容项目", "查看 SukiSU Nova 官方项目说明；本工具并非官方管理器", "›", false, true,
                 v -> openOfficialRepository());
+
         settings.addView(diagnostics, cardLp());
 
         ScrollView[] pages = {
@@ -603,7 +568,7 @@ if s.count("mRootSw.setChecked(false);") != 1:
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
 path.write_text(s, encoding="utf-8")
-print("SukiSU Nova-inspired four-tab UI applied. APK build intentionally not run.")
+print("SukiSU-inspired UI applied with unsupported settings omitted. APK build intentionally not run.")
 
 # Keep dependency downloads resilient for a future manually-triggered build.
 build_path = Path("build.sh")
