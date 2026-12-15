@@ -91,12 +91,12 @@ notice_anchor = "    private View buildUi() {"
 if s.count(notice_anchor) != 1:
     raise SystemExit("Could not locate buildUi for risk notice method")
 s = s.replace(notice_anchor, notice_method + notice_anchor, 1)
-create_match = re.search(r"(?m)^(\\s*)setContentView\\([^;]+;\\s*$", s)
+create_match = re.search(r"(?m)^(\s*)setContentView\([^;]+;\s*$", s)
 if create_match is None:
     raise SystemExit("Could not locate setContentView to display risk notice")
 create_line = create_match.group(0)
 if "showRiskNotice()" not in s:
-    s = s.replace(create_line, create_line + "\\n" + create_match.group(1) + "showRiskNotice();", 1)
+    s = s.replace(create_line, create_line + "\n" + create_match.group(1) + "showRiskNotice();", 1)
 
 field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private volatile String mAdbEndpoint = "";\n    private File mAdbBinary;
     private View[] mPages;
