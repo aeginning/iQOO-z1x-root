@@ -81,7 +81,7 @@ replacement = r"""
                 .setCategory(android.app.Notification.CATEGORY_STATUS)
                 .setOngoing(true).setAutoCancel(false).addAction(action);
         nm.notify(PAIR_NOTIFICATION_ID, builder.build());
-        // Automatically remove the pairing-code notification after 30 seconds.
+        // Automatically remove the pairing-code notification after 3 minutes.
         final long notificationToken = System.currentTimeMillis();
         getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
                 .putLong("pair_notification_token", notificationToken).apply();
@@ -93,7 +93,7 @@ replacement = r"""
                 if (manager != null) manager.cancel(PAIR_NOTIFICATION_ID);
                 prefs.edit().remove("pair_notification_token").apply();
             }
-        }, 30_000L);
+        }, 180_000L);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
@@ -130,7 +130,7 @@ replacement = r"""
                     if (adbCommandSucceeded(connected)) {
                         String identity = runAdbWithExitCode("/data/local/tmp/adb -s " +
                                 shellQuote(found) + " shell id");
-                        ready = adbCommandSucceeded(identity) && identity.contains("uid=2000");
+                        ready = adbCommandSucceeded(identity) && isShellUid(identity);
                         if (ready) endpoint = found;
                     }
                 }
@@ -312,7 +312,7 @@ replacement = r"""
             String identity = runAdbWithExitCode("/data/local/tmp/adb -s " +
                     shellQuote(connect) + " shell id");
             mAdbEndpoint = connect;
-            mAdbShellReady = adbCommandSucceeded(identity) && identity.contains("uid=2000");
+            mAdbShellReady = adbCommandSucceeded(identity) && isShellUid(identity);
             mUI.post(this::refreshExecutionSchemePicker);
             if (!mAdbShellReady) {
                 postPairResultNotification(false, "ADB 已连接，但 Shell 身份验证未通过。返回：" + identity);
