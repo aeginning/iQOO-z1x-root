@@ -1133,6 +1133,152 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
 '''
 s = s[:start] + new_method + helpers + s[end:]
 
+# Fix pairing input handling, avoid a hard-coded ADB connect port, and quote
+# commands safely when writing them to the temporary root-command channel.
+source_field_old = "private EditText mCmd, mPairPort, mPairCode;"
+source_field_new = "private EditText mCmd, mPairPort, mPairCode, mConnectPort;"
+if s.count(source_field_old) != 1:
+    raise SystemExit("Could not locate pairing input fields")
+s = s.replace(source_field_old, source_field_new, 1)
+
+pair_ui_old = """        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        EditText[] pairFields = {mPairPort, mPairCode};"""
+pair_ui_new = """        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        mConnectPort = new EditText(this);
+        mConnectPort.setHint("无线调试连接端口（非配对端口）");
+        mConnectPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        EditText[] pairFields = {mPairPort, mPairCode, mConnectPort};"""
+if s.count(pair_ui_old) != 1:
+    raise SystemExit("Could not locate wireless pairing input block")
+s = s.replace(pair_ui_old, pair_ui_new, 1)
+
+pair_method_old = """    private void doPair() {
+        final String port = mPairPort.getText().toString().trim();
+        final String code = mPairCode.getText().toString().trim();
+        if (port.isEmpty() || code.isEmpty()) { say("请填配对端口和 6 位码"); return; }
+        say("— 无线配对 —");
+        new Thread(() -> {
+            ensureAdb();
+            step(0, true, "端口 " + port);
+            String out = shOut("/data/local/tmp/adb pair 127.0.0.1:" + port + " " + code);
+            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
+            step(1, paired, paired ? "已配对" : "配对失败");
+            if (!paired) { say("配对输出：" + out); return; }
+
+            String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:5555");
+            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
+            step(2, connected, connected ? "连接成功" : "连接失败");
+
+            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:5555 shell id");
+            boolean ok2 = id != null && id.contains("uid=");
+            step(3, ok2, ok2 ? "验证通过" : "验证失败");
+            if (ok2) say("adb shell: " + id.trim());
+
+            String ps = shOut("ps -A 2>/dev/null | grep -c -E 'shizuku|stellar'");
+            step(4, true, "已完成");
+            say("adb 通道可用后，可改用无线调试直接执行命令");
+        }, "pair").start();
+    }"""
+pair_method_new = """    private void doPair() {
+        final String port = mPairPort.getText().toString().trim();
+        final String code = mPairCode.getText().toString().trim();
+        final String connectPort = mConnectPort.getText().toString().trim();
+        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
+            toast("配对端口必须是 1–65535 的数字"); return;
+        }
+        if (!code.matches("[0-9]{6}")) {
+            toast("配对码必须为 6 位数字"); return;
+        }
+        if (!connectPort.isEmpty() &&
+                (!connectPort.matches("[0-9]{1,5}") || Integer.parseInt(connectPort) < 1 || Integer.parseInt(connectPort) > 65535)) {
+            toast("连接端口必须是 1–65535 的数字"); return;
+        }
+        say("— 无线配对 —");
+        new Thread(() -> {
+            if (!ensureAdb()) { say("ADB 未能正确部署，已停止配对"); return; }
+            step(0, true, "配对端口 " + port);
+            String out = shOut("/data/local/tmp/adb pair 127.0.0.1:" + port + " " + code);
+            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
+            step(1, paired, paired ? "已配对" : "配对失败");
+            if (!paired) { say("配对输出：" + out); return; }
+            say("无线调试配对成功");
+            if (connectPort.isEmpty()) {
+                step(2, false, "待输入连接端口");
+                step(3, false, "等待连接");
+                step(4, false, "未验证");
+                say("请在系统无线调试主页面查看“IP 地址和端口”，填入连接端口后再次执行配对连接。配对端口与连接端口通常不同。");
+                return;
+            }
+            String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:" + connectPort);
+            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
+            step(2, connected, connected ? "连接成功" : "连接失败");
+            if (!connected) { say("ADB connect 输出：" + conn); return; }
+            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:" + connectPort + " shell id");
+            boolean ok2 = id != null && id.contains("uid=");
+            step(3, ok2, ok2 ? "验证通过" : "验证失败");
+            if (ok2) say("adb shell: " + id.trim());
+            step(4, ok2, ok2 ? "已完成" : "未验证");
+            say(ok2 ? "无线调试连接已验证" : "已连接但 shell 验证未通过");
+        }, "pair").start();
+    }"""
+if s.count(pair_method_old) != 1:
+    raise SystemExit("Could not locate doPair implementation")
+s = s.replace(pair_method_old, pair_method_new, 1)
+
+adb_old = """    private void ensureAdb() {
+        if (mAdbReady) return;
+        File ext = extDir();
+        if (ext == null) { say("无目录"); return; }
+        File f = new File(ext, "adb");
+        try { if (!f.exists()) copyAsset("adb", f); } catch (Throwable t) { say("释放 adb 失败: " + t); return; }
+        sh("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
+        mAdbReady = true;
+    }"""
+adb_new = """    private boolean ensureAdb() {
+        if (mAdbReady) return true;
+        File ext = extDir();
+        if (ext == null) { say("无目录"); return false; }
+        File f = new File(ext, "adb");
+        try { if (!f.exists()) copyAsset("adb", f); } catch (Throwable t) { say("释放 adb 失败: " + t); return false; }
+        String result = shOut("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
+        mAdbReady = result != null && result.contains("Android Debug Bridge version");
+        if (!mAdbReady) say("ADB 部署或启动失败: " + result);
+        return mAdbReady;
+    }"""
+if s.count(adb_old) != 1:
+    raise SystemExit("Could not locate ensureAdb implementation")
+s = s.replace(adb_old, adb_new, 1)
+
+quote_anchor = """    private void runCmd() {"""
+quote_method = """    private String shellQuote(String value) {
+        if (value == null) return "''";
+        return "'" + value.replace("'", "'\\\\''") + "'";
+    }
+
+"""
+if s.count(quote_anchor) != 1:
+    raise SystemExit("Could not locate runCmd for shell quoting helper")
+s = s.replace(quote_anchor, quote_method + quote_anchor, 1)
+s = s.replace(
+    """        say("$ " + c);
+        new Thread(() -> {
+            try {
+                if (mRootSw.isChecked()) {""",
+    """        say("$ " + c);
+        final boolean useRoot = mRootSw != null && mRootSw.isChecked();
+        new Thread(() -> {
+            try {
+                if (useRoot) {""",
+    1
+)
+s = s.replace(
+    """                    sh("printf '%s' \\"" + c.replace("\\"", "\\\\\\"") + "\\" > /data/local/tmp/rootcmd.sh");""",
+    """                    sh("printf '%s' " + shellQuote(c) + " > /data/local/tmp/rootcmd.sh");""",
+    1
+)
+
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
     ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\n        l.setBackground(round(CARD, 24));",
