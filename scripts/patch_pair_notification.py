@@ -92,26 +92,107 @@ replacement = r"""
         return null;
     }
 
+    private void postPairResultNotification(boolean success, String detail) {
+        android.app.NotificationManager nm = (android.app.NotificationManager)
+                getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new android.app.NotificationChannel(
+                    PAIR_CHANNEL_ID, "无线调试配对", android.app.NotificationManager.IMPORTANCE_HIGH));
+        }
+        android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26
+                ? new android.app.Notification.Builder(this, PAIR_CHANNEL_ID)
+                : new android.app.Notification.Builder(this);
+        b.setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(success ? "无线调试配对成功" : "无线调试配对未成功")
+                .setContentText(detail == null || detail.trim().isEmpty()
+                        ? (success ? "ADB 已确认配对成功" : "请打开应用查看配对诊断信息")
+                        : detail.trim())
+                .setStyle(new android.app.Notification.BigTextStyle().bigText(detail))
+                .setAutoCancel(true)
+                .setCategory(android.app.Notification.CATEGORY_STATUS);
+        nm.notify(success ? 7108 : 7109, b.build());
+    }
+
+    private String runAdbWithExitCode(String command) {
+        String marker = "\n__ADB_EXIT_CODE__:";
+        String output = shOut(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
+        if (output == null) return "ADB 无返回内容";
+        return output;
+    }
+
+    private boolean adbCommandSucceeded(String output) {
+        if (output == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?m)^__ADB_EXIT_CODE__:(\\\\d+)\\\\s*$").matcher(output);
+        if (!m.find() || !"0".equals(m.group(1))) return false;
+        return true;
+    }
+
     private void doPair(final String code) {
         new Thread(() -> {
-            if (!ensureAdb()) { say("ADB 初始化失败，无法配对"); return; }
-            String pairing = discoverMdnsEndpoint("_adb-tls-pairing._tcp");
-            if (pairing == null) {
-                say("未发现无线调试配对端口。请确认手机已开启无线调试，并保持配对页面打开后重试。");
+            if (!ensureAdb()) {
+                say("ADB 初始化失败，无法配对");
+                postPairResultNotification(false, "ADB 初始化失败。请先启动 Shizuku，再重试配对。");
                 return;
             }
-            say("已发现配对服务 " + pairing);
-            String out = shOut("/data/local/tmp/adb pair " + shellQuote(pairing) + " " + shellQuote(code));
-            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
-            if (!paired) { say("ADB 配对失败：" + out); return; }
-            say("无线调试配对成功");
-            String connect = discoverMdnsEndpoint("_adb-tls-connect._tcp");
-            if (connect == null) { say("配对已成功；未发现连接服务，请稍后重试连接"); return; }
-            String conn = shOut("/data/local/tmp/adb connect " + shellQuote(connect));
-            say("ADB 连接结果：" + conn);
+            String mdns = shOut("/data/local/tmp/adb mdns services");
+            say("无线调试 mDNS 服务列表：" + mdns);
+            String pairing = findMdnsEndpoint(mdns, "_adb-tls-pairing._tcp");
+            if (pairing == null) {
+                String diagnostic = "没有发现配对端口。请确认：1. 手机与本应用处于同一 Wi-Fi；2. 系统无线调试已开启；3. 已打开“使用配对码配对设备”页面并保持页面开启。mDNS 输出：" + mdns;
+                say(diagnostic);
+                postPairResultNotification(false, diagnostic);
+                return;
+            }
+            say("发现配对服务：" + pairing);
+            String out = runAdbWithExitCode("/data/local/tmp/adb pair " +
+                    shellQuote(pairing) + " " + shellQuote(code));
+            boolean exitOk = adbCommandSucceeded(out);
+            boolean successText = out != null &&
+                    (out.toLowerCase(java.util.Locale.ROOT).contains("successfully paired") ||
+                     out.contains("已成功配对"));
+            boolean paired = exitOk && successText;
+            if (!paired) {
+                String diagnostic = "配对命令未确认成功。端口：" + pairing + "；ADB 返回：" + out;
+                say(diagnostic);
+                postPairResultNotification(false, diagnostic);
+                return;
+            }
+            say("ADB 已确认无线调试配对成功：" + pairing);
+            postPairResultNotification(true, "ADB 已确认配对成功。配对服务：" + pairing);
+            String connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
+            if (connect == null) {
+                mdns = shOut("/data/local/tmp/adb mdns services");
+                connect = findMdnsEndpoint(mdns, "_adb-tls-connect._tcp");
+            }
+            if (connect != null) {
+                String conn = runAdbWithExitCode("/data/local/tmp/adb connect " + shellQuote(connect));
+                say("ADB 连接服务 " + connect + "，结果：" + conn);
+            } else {
+                say("配对成功，但尚未发现 ADB 连接服务；配对凭据已保存");
+            }
             ((android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE))
                     .cancel(PAIR_NOTIFICATION_ID);
         }, "wireless-pair").start();
+    }
+
+    private String findMdnsEndpoint(String output, String service) {
+        if (output == null) return null;
+        for (String line : output.split("\\\\r?\\\\n")) {
+            if (!line.contains(service)) continue;
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("((?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}):([0-9]{1,5})")
+                    .matcher(line);
+            String endpoint = null;
+            while (matcher.find()) endpoint = matcher.group();
+            if (endpoint != null) return endpoint;
+            java.util.regex.Matcher host = java.util.regex.Pattern
+                    .compile("([A-Za-z0-9._-]+\\\\.local):([0-9]{1,5})").matcher(line);
+            while (host.find()) endpoint = host.group();
+            if (endpoint != null) return endpoint;
+        }
+        return null;
     }
 
 """
