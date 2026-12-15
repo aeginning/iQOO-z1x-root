@@ -2,6 +2,10 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/patch_ui.py'
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read
