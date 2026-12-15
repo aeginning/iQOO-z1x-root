@@ -129,6 +129,24 @@ else:
     i = s.find(anchor, pos)
     s = s[:i] + anchor + "\n        consumeSubmittedPairCode();" + s[i+len(anchor):]
 
+# The project compiles against Android 30; use the Android 12 mutable flag value
+# without referencing the API-31 constant in the compile-time SDK.
+s = s.replace("android.app.PendingIntent.FLAG_MUTABLE", "(1 << 25)")
+
+# Provide shell quoting helper because the base UI patch may rewrite root command handling.
+if "private String shellQuote(String value)" not in s:
+    run_anchor = "    private void runCmd() {"
+    if s.count(run_anchor) != 1:
+        raise SystemExit("runCmd insertion point not found")
+    helper = """    private String shellQuote(String value) {
+        if (value == null) return "''";
+        return "'" + value.replace("'", "'\\\\''") + "'";
+    }
+
+"""
+    s = s.replace(run_anchor, helper + run_anchor, 1)
+main.write_text(s, encoding="utf-8")
+
 # Remove all stale NotificationListenerService references.
 s = s.replace("PairCodeListener.lastPort", "null").replace("PairCodeListener.lastCode", "null")
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
