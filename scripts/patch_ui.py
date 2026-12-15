@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 """Apply a SukiSU Nova-inspired Material UI to the extracted Android source."""
 from pathlib import Path
 
@@ -23,9 +24,7 @@ for old, new in palette.items():
         raise SystemExit(f"Expected exactly one palette match, got {count}: {old}")
     s = s.replace(old, new, 1)
 
-# Make Android Back close the nested theme editor and clear its persisted open state.
-back_anchor = """    @Override protected void onResume() {
-        refreshPermissionStatus();"""
+# Make Android Back close the nested theme editor and refresh permissions on resume.
 back_method = """    @Override public void onBackPressed() {
         if (mThemePage != null && mThemePage.getVisibility() == View.VISIBLE) {
             closeThemePage();
@@ -35,9 +34,25 @@ back_method = """    @Override public void onBackPressed() {
     }
 
 """
-if s.count(back_anchor) != 1:
-    raise SystemExit("Could not locate onResume for back navigation fix")
-s = s.replace(back_anchor, back_method + back_anchor, 1)
+if s.count("    @Override public void onBackPressed()") == 0:
+    resume_match = re.search(r"(?m)^    @Override\\s+protected void onResume\\(\\)\\s*\\{", s)
+    if resume_match:
+        s = s[:resume_match.start()] + back_method + s[resume_match.start():]
+    else:
+        class_end = s.rfind("\\n}")
+        if class_end < 0:
+            raise SystemExit("Could not locate MainActivity class end for back navigation fix")
+        s = s[:class_end] + "\\n\\n" + back_method + s[class_end:]
+if "refreshPermissionStatus();" not in s:
+    resume_match = re.search(r"(?m)^    @Override\\s+protected void onResume\\(\\)\\s*\\{", s)
+    if resume_match:
+        insert_at = resume_match.end()
+        s = s[:insert_at] + "\\n        refreshPermissionStatus();" + s[insert_at:]
+    else:
+        class_end = s.rfind("\\n}")
+        if class_end < 0:
+            raise SystemExit("Could not locate MainActivity class end for permission refresh")
+        s = s[:class_end] + "\\n    @Override protected void onResume() {\\n        super.onResume();\\n        refreshPermissionStatus();\\n    }\\n" + s[class_end:]
 
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
