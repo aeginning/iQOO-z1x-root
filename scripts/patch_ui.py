@@ -78,7 +78,7 @@ new_method = r'''    private View buildUi() {
         store.setGravity(Gravity.CENTER);
         store.setBackground(round(CARD, 15));
         homeHeader.addView(store, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        store.setOnClickListener(v -> openOfficialRepository());
+        store.setOnClickListener(v -> showAboutDialog());
 
         TextView appTitle = uiText("临时 Root 工具", 27, TXT, false);
         LinearLayout.LayoutParams appTitleLp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -213,14 +213,41 @@ new_method = r'''    private View buildUi() {
         modulePage.setPadding(dp(16), dp(12), dp(16), dp(108));
         addPageTitle(modulePage, "无线调试");
 
+        LinearLayout wirelessIntro = card();
+        wirelessIntro.addView(label("通过无线调试启动"));
+        TextView wirelessDesc = uiText("按照以下步骤完成配对。配对成功后，系统会保存无线调试授权。", 12, TXT_DIM, false);
+        wirelessDesc.setPadding(0, dp(5), 0, dp(10));
+        wirelessDesc.setLineSpacing(dp(2), 1f);
+        wirelessIntro.addView(wirelessDesc);
+        String[] wirelessSteps = {
+                "在开发者选项中开启无线调试",
+                "选择“使用配对码配对设备”",
+                "输入配对端口和六位配对码"
+        };
+        for (int i = 0; i < wirelessSteps.length; i++) {
+            LinearLayout instruction = new LinearLayout(this);
+            instruction.setGravity(Gravity.CENTER_VERTICAL);
+            instruction.setPadding(0, dp(6), 0, dp(6));
+            TextView number = uiText(String.valueOf(i + 1), 13, 0xFF263B5A, true);
+            number.setGravity(Gravity.CENTER);
+            number.setBackground(round(ACCENT, 18));
+            instruction.addView(number, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            TextView instructionText = uiText(wirelessSteps[i], 13, TXT, false);
+            LinearLayout.LayoutParams instructionTextLp = new LinearLayout.LayoutParams(0, -2, 1f);
+            instructionTextLp.leftMargin = dp(12);
+            instruction.addView(instructionText, instructionTextLp);
+            wirelessIntro.addView(instruction);
+        }
+        modulePage.addView(wirelessIntro, cardLp());
+
         LinearLayout pairing = card();
-        pairing.addView(label("无线调试配对"));
-        TextView pairDesc = uiText("在系统开发者选项中开启无线调试，再使用配对码建立 ADB 通道。", 12, TXT_DIM, false);
+        pairing.addView(label("设备配对"));
+        TextView pairDesc = uiText("在系统弹出的配对窗口中查看端口和配对码；也可以从系统通知自动读取。", 12, TXT_DIM, false);
         pairDesc.setPadding(0, dp(5), 0, dp(8));
         pairDesc.setLineSpacing(dp(2), 1f);
         pairing.addView(pairDesc);
 
-        String[] stepNames = {"检测 ADB 端口", "无线调试配对"};
+        String[] stepNames = {"ADB 环境", "配对状态"};
         mStepViews = new TextView[2];
         mStepDots = new TextView[2];
         for (int i = 0; i < stepNames.length; i++) {
@@ -258,12 +285,12 @@ new_method = r'''    private View buildUi() {
             fieldLp.topMargin = dp(8);
             pairing.addView(field, fieldLp);
         }
-        Button grab = smallBtn("从通知读取配对信息");
+        Button grab = smallBtn("读取系统配对通知");
         grab.setOnClickListener(v -> grabPair());
         LinearLayout.LayoutParams grabLp = new LinearLayout.LayoutParams(-1, dp(44));
         grabLp.topMargin = dp(12);
         pairing.addView(grab, grabLp);
-        Button pairButton = smallBtn("打开无线调试并开始配对");
+        Button pairButton = smallBtn("打开无线调试设置");
         pairButton.setOnClickListener(v -> startPairFlow());
         LinearLayout.LayoutParams pairButtonLp = new LinearLayout.LayoutParams(-1, dp(48));
         pairButtonLp.topMargin = dp(8);
@@ -332,8 +359,8 @@ new_method = r'''    private View buildUi() {
         diagnostics.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(diagnostics, "▧", "复制运行日志", "复制运行记录用于问题诊断", "›", true, false,
                 v -> copyLog());
-        addMenuRow(diagnostics, "ⓘ", "上游项目", "查看 SukiSU Nova 官方源码与项目说明", "›", false, true,
-                v -> openOfficialRepository());
+        addMenuRow(diagnostics, "ⓘ", "关于本应用", "查看作者信息与项目链接", "›", false, true,
+                v -> showAboutDialog());
         settings.addView(diagnostics, cardLp());
 
         ScrollView[] pages = {
@@ -742,12 +769,41 @@ new_method = r'''    private View buildUi() {
         }
     }
 
-    private void openOfficialRepository() {
+    private void showAboutDialog() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(8), dp(20), dp(8));
+        addAboutLink(content, "原作者QQ：259471515 点击我即可跳转",
+                "mqqapi://card/show_pslcard?src_type=internal&version=1&card_type=user&uin=259471515");
+        addAboutLink(content, "本应用分支作者QQ：3645817306 点击我即可跳转",
+                "mqqapi://card/show_pslcard?src_type=internal&version=1&card_type=user&uin=3645817306");
+        addAboutLink(content, "本项目的 GitHub 仓库：点击我即可跳转",
+                "https://github.com/aeginning/iQOO-z1x-root");
+        addAboutLink(content, "UI 借鉴 GitHub 仓库：点击我即可跳转",
+                "https://github.com/SukiSU-Nova/SukiSU-Nova");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("关于本应用")
+                .setView(content)
+                .setPositiveButton("关闭", null)
+                .show();
+    }
+
+    private void addAboutLink(LinearLayout parent, String text, String uri) {
+        TextView link = uiText(text, 14, ACCENT2, false);
+        link.setPadding(0, dp(12), 0, dp(12));
+        link.setOnClickListener(v -> openAboutUri(uri));
+        parent.addView(link, new LinearLayout.LayoutParams(-1, -2));
+        View divider = new View(this);
+        divider.setBackgroundColor(CARD2);
+        parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+    }
+
+    private void openAboutUri(String value) {
         try {
             startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/SukiSU-Nova/SukiSU-Nova")));
+                    android.net.Uri.parse(value)));
         } catch (Throwable t) {
-            toast("无法打开官方仓库");
+            toast(value.startsWith("mqqapi:") ? "未安装 QQ 或无法打开 QQ 个人资料" : "无法打开链接");
         }
     }
 
@@ -1079,7 +1135,7 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
                 desc.setPadding(0, dp(7), 0, dp(12));
                 panel.addView(desc);
                 Button upstream = smallBtn("查看官方主题项目");
-                upstream.setOnClickListener(v -> openOfficialRepository());
+                upstream.setOnClickListener(v -> showAboutDialog());
                 panel.addView(upstream, new LinearLayout.LayoutParams(-1, dp(46)));
                 break;
         }
