@@ -59,8 +59,7 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
-field_old = "private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint;"
-field_new = """private TextView mLog, mStateLine, mChip, mRootState;
+field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint;
     private View[] mPages;
     private LinearLayout[] mNavItems;
     private TextView[] mNavIcons, mNavLabels;
@@ -73,9 +72,10 @@ field_new = """private TextView mLog, mStateLine, mChip, mRootState;
     private float mTextScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
     private boolean mFloatingNavigation = true, mShowAllNavLabels;
     private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
-if s.count(field_old) != 1:
-    raise SystemExit("Could not locate UI state fields")
-s = s.replace(field_old, field_new, 1)
+field_match = re.search(r"(?m)^\\s*private\\s+TextView\\s+[^;]*\\bmLog\\b[^;]*\\bmStateLine\\b[^;]*\\bmChip\\b[^;]*\\bmRootState\\b[^;]*;", s)
+if (!field_match):
+    raise SystemExit("Could not locate UI state fields by declaration")
+s = s[:field_match.start()] + field_new + s[field_match.end():]
 
 start = s.index("    private View buildUi() {")
 end = s.index("    private LinearLayout card() {", start)
