@@ -26,7 +26,7 @@ for old, new in palette.items():
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
-s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\n        try {", 1)
+s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
 field_old = "private TextView mLog, mStateLine, mChip;"
 field_new = """private TextView mLog, mStateLine, mChip, mRootState;
@@ -1131,6 +1131,7 @@ helper_changes = [
      "        l.setPadding(dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17), dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17));\n        l.setBackground(round(CARD, mCardRadius));"),
     ("        p.setMargins(0, dp(14), 0, 0);", "        p.setMargins(0, dp(mCardSpacing), 0, 0);"),
     ("        v.setText(s);\n        v.setTextSize(16);", "        v.setText(tr(s));\n        v.setTextSize(16 * mTextScale);"),
+    ("        b.setText(s);", "        b.setText(tr(s));"),
     ("        b.setTextSize(13);", "        b.setTextSize(13 * mTextScale);")
 ]
 for old, new in helper_changes:
