@@ -48,7 +48,8 @@ echo "[3/7] Link APK resources"
 echo "[4/7] Compile Java"
 find app/src "$GEN/java" -name '*.java' -print0 | xargs -0 javac -source 8 -target 8 -encoding UTF-8 -nowarn -cp "$CP" -d "$GEN/classes"
 echo "[5/7] D8"
-java -cp "$R8_JAR" com.android.tools.r8.D8 --release --min-api 24 --lib "$ANDROID_JAR" --output "$GEN/dex" "$GEN/classes" "$DEPS/api-${SHIZUKU_VERSION}.jar" "$DEPS/provider-${SHIZUKU_VERSION}.jar" "$DEPS/aidl-${SHIZUKU_VERSION}.jar" "$DEPS/shared-${SHIZUKU_VERSION}.jar"
+mapfile -d '' CLASS_FILES < <(find "$GEN/classes" -name '*.class' -print0)
+java -cp "$R8_JAR" com.android.tools.r8.D8 --release --min-api 24 --lib "$ANDROID_JAR" --output "$GEN/dex" "${CLASS_FILES[@]}" "$DEPS/api-${SHIZUKU_VERSION}.jar" "$DEPS/provider-${SHIZUKU_VERSION}.jar" "$DEPS/aidl-${SHIZUKU_VERSION}.jar" "$DEPS/shared-${SHIZUKU_VERSION}.jar"
 
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$GEN/dex" && zip -q -X "$OUT/unsigned.apk" *.dex)
