@@ -329,12 +329,20 @@ replacement = r"""
         if (output == null) return null;
         for (String line : output.split("\\r?\\n")) {
             if (!line.contains(service)) continue;
-            java.util.regex.Matcher matcher = java.util.regex.Pattern
+            String endpoint = null;
+            // IPv4, including the port printed by adb mdns services.
+            java.util.regex.Matcher ipv4 = java.util.regex.Pattern
                     .compile("((?:[0-9]{1,3}\\.){3}[0-9]{1,3}):([0-9]{1,5})")
                     .matcher(line);
-            String endpoint = null;
-            while (matcher.find()) endpoint = matcher.group();
+            while (ipv4.find()) endpoint = ipv4.group();
             if (endpoint != null) return endpoint;
+            // Bracketed IPv6 literals; retain a possible interface scope suffix.
+            java.util.regex.Matcher ipv6 = java.util.regex.Pattern
+                    .compile("(\\[[0-9A-Fa-f:]+(?:%[A-Za-z0-9_.-]+)?\\]):([0-9]{1,5})")
+                    .matcher(line);
+            while (ipv6.find()) endpoint = ipv6.group();
+            if (endpoint != null) return endpoint;
+            // Hostnames are accepted by adb connect as well.
             java.util.regex.Matcher host = java.util.regex.Pattern
                     .compile("([A-Za-z0-9._-]+\\.local):([0-9]{1,5})").matcher(line);
             while (host.find()) endpoint = host.group();
