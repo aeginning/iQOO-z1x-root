@@ -87,6 +87,19 @@ replacement = r"""
                 .setCategory(android.app.Notification.CATEGORY_STATUS)
                 .setOngoing(true).setAutoCancel(false).addAction(action);
         nm.notify(PAIR_NOTIFICATION_ID, builder.build());
+        // Automatically remove the pairing-code notification after 30 seconds.
+        final long notificationToken = System.currentTimeMillis();
+        getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
+                .putLong("pair_notification_token", notificationToken).apply();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            android.content.SharedPreferences prefs = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE);
+            if (prefs.getLong("pair_notification_token", 0L) == notificationToken) {
+                android.app.NotificationManager manager = (android.app.NotificationManager)
+                        getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+                if (manager != null) manager.cancel(PAIR_NOTIFICATION_ID);
+                prefs.edit().remove("pair_notification_token").apply();
+            }
+        }, 30_000L);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
