@@ -624,9 +624,6 @@ new_method = r'''    private View buildUi() {
                 : (wirelessEnabled ? "已识别到无线调试授权，可以开始配对"
                 : "未识别到 Shizuku 或无线调试授权");
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
-        if (mRootState != null) {
-
-        }
         if (mShizukuStatusValue != null) {
             mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
             mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
