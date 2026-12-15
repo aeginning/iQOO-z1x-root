@@ -1147,19 +1147,19 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         refreshPreview.run();
 
         new android.app.AlertDialog.Builder(this)
-                .setTitle("自定义强调色")
+                .setTitle(tr("自定义强调色"))
                 .setView(form)
-                .setPositiveButton("应用", (dialog, which) -> {
+                .setPositiveButton(tr("应用"), (dialog, which) -> {
                     getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
                             .putInt("custom_accent_color", selectedColor[0]).apply();
                     recreate();
                 })
-                .setNeutralButton("恢复预设", (dialog, which) -> {
+                .setNeutralButton(tr("恢复预设"), (dialog, which) -> {
                     getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
                             .remove("custom_accent_color").apply();
                     recreate();
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(tr("取消"), null)
                 .show();
     }
 
