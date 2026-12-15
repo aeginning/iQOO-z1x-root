@@ -875,7 +875,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void updateExecutionSchemeLabel() {
         if (mRootState == null) return;
-        String name = mExecutionScheme == 0 ? "Shizuku 授权" : "无线调试授权";
+        String name = mExecutionScheme == 0 ? "Shizuku 授权" : "无线调试 Shell（非 Root）";
         mRootState.setText("当前方案：" + name + " · 更改方案 ▾");
         if (mSchemeShizukuOption != null) mSchemeShizukuOption.setBackground(
                 round(mExecutionScheme == 0 ? 0xFF454052 : 0x00292D38, 12));
@@ -898,7 +898,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         if (mSchemeAdbOption != null) {
             mSchemeAdbOption.setEnabled(mAdbShellReady);
             mSchemeAdbOption.setAlpha(mAdbShellReady ? 1f : 0.38f);
-            mSchemeAdbOption.setText("无线调试授权" + (mAdbShellReady ? " · 已连接" : " · 未连接"));
+            mSchemeAdbOption.setText(mAdbShellReady ? "无线调试 Shell · 可用（uid=shell，非 Root）" : "无线调试 Shell · 未建立");
         }
         updateExecutionSchemeLabel();
     }
@@ -914,7 +914,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
                 .putInt("execution_scheme", scheme).apply();
         hideExecutionSchemePicker();
-        say("执行方案已切换为：" + (scheme == 0 ? "Shizuku 授权" : "无线调试授权"));
+        say("执行方案已切换为：" + (scheme == 0 ? "Shizuku 授权" : "无线调试 Shell（非 Root）"));
     }
 
     private boolean ensureLocalAdb() {
