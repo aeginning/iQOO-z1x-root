@@ -23,6 +23,21 @@ for old, new in palette.items():
         raise SystemExit(f"Expected exactly one palette match, got {count}: {old}")
     s = s.replace(old, new, 1)
 
+# Make Android Back close the nested theme editor and clear its persisted open state.
+back_anchor = """    @Override protected void onResume() {"""
+back_method = """    @Override public void onBackPressed() {
+        if (mThemePage != null && mThemePage.getVisibility() == View.VISIBLE) {
+            closeThemePage();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+"""
+if s.count(back_anchor) != 1:
+    raise SystemExit("Could not locate onResume for back navigation fix")
+s = s.replace(back_anchor, back_method + back_anchor, 1)
+
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
