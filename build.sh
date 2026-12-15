@@ -44,6 +44,8 @@ fi
 CP="$ANDROID_JAR:$DEPS/api-${SHIZUKU_VERSION}.jar:$DEPS/provider-${SHIZUKU_VERSION}.jar:$DEPS/aidl-${SHIZUKU_VERSION}.jar:$DEPS/shared-${SHIZUKU_VERSION}.jar"
 
 echo "[2/7] Compile resources"
+[[ -d app/res ]] || { echo "Missing app/res. Extract the source archive before building." >&2; exit 1; }
+[[ -f app/AndroidManifest.xml ]] || { echo "Missing app/AndroidManifest.xml." >&2; exit 1; }
 "$AAPT2" compile --dir app/res -o "$GEN/compiled/"
 echo "[3/7] Link APK resources"
 "$AAPT2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" --manifest app/AndroidManifest.xml -A app/assets --java "$GEN/java" --min-sdk-version 24 --target-sdk-version 34 --auto-add-overlay "$GEN"/compiled/*.flat
