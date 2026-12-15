@@ -44,7 +44,7 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
-field_old = "private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue;"
+field_old = "private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint;"
 field_new = """private TextView mLog, mStateLine, mChip, mRootState;
     private View[] mPages;
     private LinearLayout[] mNavItems;
@@ -112,10 +112,13 @@ new_method = r'''    private View buildUi() {
         mStateLine = uiText("待启动", 31, 0xFF263B5A, true);
         mStateLine.setPadding(0, dp(28), 0, 0);
         heroContent.addView(mStateLine);
+        mHomePermissionHint = uiText("正在识别授权状态…", 12, 0xFF344B6D, false);
         TextView heroSub = uiText("内核：" + safeProperty("os.version"), 12, 0xFF344B6D, false);
         heroSub.setTypeface(Typeface.MONOSPACE);
         heroSub.setPadding(0, dp(5), 0, 0);
         heroContent.addView(heroSub);
+        mHomePermissionHint.setPadding(0, dp(5), 0, 0);
+        heroContent.addView(mHomePermissionHint);
         hero.addView(new View(this) {
             @Override protected void onDraw(android.graphics.Canvas canvas) {
                 super.onDraw(canvas);
@@ -595,6 +598,11 @@ new_method = r'''    private View buildUi() {
             mStateLine.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
             mStateLine.setTextColor(shizukuRunning ? 0xFF245B3A : 0xFF8A3030);
         }
+        String permissionHint = shizukuGranted
+                ? "已识别到 Shizuku 授权，可以开始提权"
+                : (wirelessEnabled ? "已识别到无线调试授权，可以开始配对"
+                : "未识别到 Shizuku 或无线调试授权");
+        if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mRootState != null) {
             mRootState.setText(shizukuGranted ? "已识别 Shizuku 权限，可以开始提权"
                     : "未识别到 Shizuku 授权，暂不能开始提权");
