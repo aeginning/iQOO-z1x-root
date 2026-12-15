@@ -43,7 +43,9 @@
 
 [查看 Actions 构建记录](https://github.com/aeginning/iQOO-z1x-root/actions)
 
-### 签名 Secrets 配置
+#详细的构建、签名和故障排查步骤见 [GitHub Actions 构建指南](docs/BUILD.md)。
+
+## 签名 Secrets 配置
 
 工作流使用仓库级 Actions Secrets 对 APK 进行签名。进入：
 
