@@ -59,7 +59,7 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
-field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private File mAdbBinary;
+field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private String mAdbEndpoint = "";\n    private File mAdbBinary;
     private View[] mPages;
     private LinearLayout[] mNavItems;
     private TextView[] mNavIcons, mNavLabels;
@@ -635,11 +635,7 @@ new_method = r'''    private View buildUi() {
         boolean shizukuGranted = false;
         try { shizukuRunning = rikka.shizuku.Shizuku.pingBinder(); } catch (Throwable ignored) {}
         try { shizukuGranted = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED; } catch (Throwable ignored) {}
-        boolean wirelessEnabled = false;
-        try {
-            wirelessEnabled = android.provider.Settings.Global.getInt(
-                    getContentResolver(), "adb_wifi_enabled", 0) == 1;
-        } catch (Throwable ignored) {}
+        boolean wirelessEnabled = mAdbShellReady;
         if (mChip != null) {
             mChip.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
             mChip.setTextColor(shizukuRunning ? 0xFF9BE6B0 : 0xFFFF9A9A);
@@ -649,18 +645,19 @@ new_method = r'''    private View buildUi() {
             mStateLine.setTextColor(shizukuRunning ? 0xFF245B3A : 0xFF8A3030);
         }
         String permissionHint = shizukuGranted
-                ? "已识别到 Shizuku 授权，可以开始提权"
-                : (wirelessEnabled ? "已识别到无线调试授权，可以开始配对"
-                : "未识别到 Shizuku 或无线调试授权");
+                ? "Shizuku Binder 与应用授权已就绪"
+                : (wirelessEnabled ? "无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
+                : "无线调试配对不等于 Shell 已连接；请完成连接验证");
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mShizukuStatusValue != null) {
             mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
             mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
         }
         if (mWirelessStatusValue != null) {
-            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 无线调试授权" : "🔴 无线调试授权");
+            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道");
             mWirelessStatusValue.setTextColor(wirelessEnabled ? 0xFF78D99A : 0xFFFF7777);
         }
+        refreshExecutionSchemePicker();
     }
 
     private LinearLayout statTile(String value, String caption) {
@@ -971,7 +968,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void loadAppearancePrefs() {
         android.content.SharedPreferences p = getSharedPreferences("ui_preferences", MODE_PRIVATE);
-        mExecutionScheme = p.getInt("execution_scheme", 0);\n        mThemeMode = p.getInt("theme_mode", 0);
+        mExecutionScheme = p.getInt("execution_scheme", 0);
+        mThemeMode = p.getInt("theme_mode", 0);
         mThemeColor = p.getInt("theme_color", 0);
         mPaletteStyle = p.getInt("palette_style", 0);
         mBackgroundStyle = p.getInt("background_style", 0);
@@ -1394,13 +1392,22 @@ pair_method_new = """    private void doPair() {
             boolean paired = pairedOut.contains("Successfully paired") || pairedOut.contains("已成功配对");
             step(1, paired, paired ? "配对成功" : "配对失败");
             if (!paired) { say("配对失败：" + pairedOut); return; }
-            String connectOut = adbExec("connect", "127.0.0.1:5555");
+            String services = adbExec("mdns", "services");
+            java.util.regex.Matcher endpointMatch = java.util.regex.Pattern.compile("(?m)^.*_adb-tls-connect\\._tcp\\s+.*?((?:[0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]{1,5})\\s*$").matcher(services);
+            if (!endpointMatch.find()) {
+                mAdbShellReady = false;
+                say("配对成功，但未发现无线调试连接服务；这不代表 Shell 通道已建立");
+                mUI.post(this::refreshExecutionSchemePicker);
+                return;
+            }
+            mAdbEndpoint = endpointMatch.group(1);
+            String connectOut = adbExec("connect", mAdbEndpoint);
             String lower = connectOut.toLowerCase(java.util.Locale.ROOT);
             boolean connected = lower.contains("connected") || lower.contains("already");
             step(2, connected, connected ? "ADB 已连接" : "连接失败");
-            if (!connected) { say("ADB connect 失败：" + connectOut); return; }
-            String identity = adbExec("-s", "127.0.0.1:5555", "shell", "id");
-            mAdbShellReady = identity.contains("uid=2000") || identity.contains("uid=0");
+            if (!connected) { mAdbShellReady = false; say("ADB connect 失败：" + connectOut); return; }
+            String identity = adbExec("-s", mAdbEndpoint, "shell", "id");
+            mAdbShellReady = identity.contains("uid=2000");
             step(3, mAdbShellReady, mAdbShellReady ? "Shell 验证通过" : "Shell 验证失败");
             step(4, mAdbShellReady, mAdbShellReady ? "无线调试可用" : "无线调试不可用");
             mUI.post(this::refreshExecutionSchemePicker);
@@ -1607,7 +1614,7 @@ shout_old = """    private String shOut(String cmd) {
 shout_new = """    private String shOut(String cmd) {
         if (mExecutionScheme == 1) {
             if (!mAdbShellReady) return "ADB Shell 尚未连接";
-            return adbExec("-s", "127.0.0.1:5555", "shell", "sh", "-c", cmd);
+            return adbExec("-s", mAdbEndpoint, "shell", "sh", "-c", cmd);
         }
         StringBuilder sb = new StringBuilder();"""
 if s.count(shout_old) != 1:
