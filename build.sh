@@ -25,7 +25,9 @@ rm -rf "$GEN" "$OUT"/*
 mkdir -p "$GEN/compiled" "$GEN/java" "$GEN/classes" "$GEN/dex"
 
 fetch_aar() {
-  local artifact="$1" aar="$DEPS/${artifact}-${SHIZUKU_VERSION}.aar" jar="$DEPS/${artifact}-${SHIZUKU_VERSION}.jar"
+  local artifact="$1"
+  local aar="$DEPS/${artifact}-${SHIZUKU_VERSION}.aar"
+  local jar="$DEPS/${artifact}-${SHIZUKU_VERSION}.jar"
   if [[ ! -s "$jar" ]]; then
     curl --fail --location --retry 3 "https://repo.maven.apache.org/maven2/dev/rikka/shizuku/${artifact}/${SHIZUKU_VERSION}/${artifact}-${SHIZUKU_VERSION}.aar" -o "$aar"
     unzip -p "$aar" classes.jar > "$jar"
