@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace the legacy screen with a four-section control-console UI."""
+"""Apply a SukiSU Nova-inspired Material UI to the extracted Android source."""
 from pathlib import Path
 
 path = Path("app/src/com/unlock/tool/MainActivity.java")
@@ -7,327 +7,576 @@ if not path.is_file():
     raise SystemExit(f"MainActivity not found: {path}")
 s = path.read_text(encoding="utf-8")
 
+# Match the dark Material surface palette used by the supplied SukiSU Nova screenshots.
+palette = {
+    "private static final int BG       = 0xFF101116;": "private static final int BG       = 0xFF171A1F;",
+    "private static final int CARD     = 0xFF1D2028;": "private static final int CARD     = 0xFF292C35;",
+    "private static final int CARD2    = 0xFF292D38;": "private static final int CARD2    = 0xFF343B4B;",
+    "private static final int TXT      = 0xFFE4E1EA;": "private static final int TXT      = 0xFFE7E9EF;",
+    "private static final int TXT_DIM  = 0xFFB8B4C2;": "private static final int TXT_DIM  = 0xFFB4B9C5;",
+    "private static final int ACCENT   = 0xFFD0BCFF;": "private static final int ACCENT   = 0xFFBECDF4;",
+    "private static final int ACCENT2  = 0xFFB9C7FF;": "private static final int ACCENT2  = 0xFFD1DCF7;",
+}
+for old, new in palette.items():
+    count = s.count(old)
+    if count != 1:
+        raise SystemExit(f"Expected exactly one palette match, got {count}: {old}")
+    s = s.replace(old, new, 1)
+
+field_old = "private TextView mLog, mStateLine, mChip;"
+field_new = """private TextView mLog, mStateLine, mChip, mRootState;
+    private View[] mPages;
+    private LinearLayout[] mNavItems;
+    private TextView[] mNavIcons, mNavLabels;
+    private int mSelectedPage;"""
+if s.count(field_old) != 1:
+    raise SystemExit("Could not locate UI state fields")
+s = s.replace(field_old, field_new, 1)
+
 start = s.index("    private View buildUi() {")
 end = s.index("    private LinearLayout card() {", start)
 
 new_method = r'''    private View buildUi() {
-        ScrollView page = new ScrollView(this);
-        page.setFillViewport(true);
-        page.setClipToPadding(false);
-        page.setBackgroundColor(BG);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(22), dp(18), dp(28));
+        FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BG);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout home = new LinearLayout(this);
+        home.setOrientation(LinearLayout.VERTICAL);
+        home.setPadding(dp(16), dp(12), dp(16), dp(108));
 
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        TextView eyebrow = new TextView(this);
-        eyebrow.setText("DEVICE CONTROL  /  Z1X");
-        eyebrow.setTextSize(10);
-        eyebrow.setLetterSpacing(0.12f);
-        eyebrow.setTextColor(ACCENT2);
-        TextView title = new TextView(this);
-        title.setText("解锁控制台");
-        title.setTextSize(27);
-        title.setTextColor(TXT);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        TextView subtitle = new TextView(this);
-        subtitle.setText("临时 Root · 无需解锁 Bootloader");
-        subtitle.setTextSize(12);
-        subtitle.setTextColor(TXT_DIM);
-        brand.addView(eyebrow);
-        brand.addView(title);
-        brand.addView(subtitle);
-        header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout homeHeader = new LinearLayout(this);
+        homeHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView store = uiText("▤", 25, TXT, true);
+        store.setGravity(Gravity.CENTER);
+        store.setBackground(round(CARD, 15));
+        homeHeader.addView(store, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        store.setOnClickListener(v -> openOfficialRepository());
 
-        mChip = new TextView(this);
-        mChip.setText("检查中");
-        mChip.setTextSize(11);
-        mChip.setTextColor(ACCENT);
+        TextView appTitle = uiText("SukiSU Nova", 31, TXT, false);
+        LinearLayout.LayoutParams appTitleLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        appTitleLp.leftMargin = dp(14);
+        homeHeader.addView(appTitle, appTitleLp);
+
+        mChip = uiText("Shizuku", 11, ACCENT2, true);
         mChip.setGravity(Gravity.CENTER);
         mChip.setPadding(dp(12), dp(9), dp(12), dp(9));
-        mChip.setBackground(round(0xFF302B3D, 20));
+        mChip.setBackground(round(0xFF29303C, 24));
         mChip.setOnClickListener(v -> onChipClick());
-        header.addView(mChip);
-        root.addView(header);
+        homeHeader.addView(mChip);
+        home.addView(homeHeader);
 
-        LinearLayout nav = new LinearLayout(this);
-        nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(0, dp(22), 0, dp(4));
-        nav.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(round(ACCENT, 28));
+        LinearLayout heroContent = new LinearLayout(this);
+        heroContent.setOrientation(LinearLayout.VERTICAL);
+        heroContent.setPadding(dp(22), dp(20), dp(22), dp(20));
+        LinearLayout tags = new LinearLayout(this);
+        tags.setGravity(Gravity.CENTER_VERTICAL);
+        tags.addView(statusTag("Built-in", 0xFF334969, 0xFFE0E9FF));
+        TextView gapTag = new TextView(this);
+        tags.addView(gapTag, new LinearLayout.LayoutParams(dp(8), 1));
+        tags.addView(statusTag("临时 Root", 0xFF8F4146, 0xFFFFE1E2));
+        heroContent.addView(tags);
+        View heroSpace = new View(this);
+        heroContent.addView(heroSpace, new LinearLayout.LayoutParams(1, 0, 1f));
 
-        String[] tabNames = {"概览", "无线调试", "终端", "日志"};
-        LinearLayout[] sections = new LinearLayout[4];
-        TextView[] tabs = new TextView[4];
+        mStateLine = uiText("待启动", 31, 0xFF263B5A, true);
+        mStateLine.setPadding(0, dp(28), 0, 0);
+        heroContent.addView(mStateLine);
+        TextView heroSub = uiText("内核：" + safeProperty("os.version"), 12, 0xFF344B6D, false);
+        heroSub.setTypeface(Typeface.MONOSPACE);
+        heroSub.setPadding(0, dp(5), 0, 0);
+        heroContent.addView(heroSub);
+        hero.addView(new View(this) {
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(0x38364C73);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(1.5f));
+                float cx = getWidth() - dp(34);
+                float cy = dp(32);
+                canvas.drawCircle(cx, cy, dp(112), paint);
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(4), dp(8)}, 0));
+                canvas.drawCircle(cx, cy, dp(84), paint);
+                paint.setPathEffect(null);
+                canvas.drawCircle(cx, cy, dp(56), paint);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                canvas.drawCircle(cx, cy, dp(18), paint);
+            }
+        }, new FrameLayout.LayoutParams(-1, -1));
+        hero.addView(heroContent, new FrameLayout.LayoutParams(-1, dp(188)));
+        home.addView(hero, cardLp());
 
-        LinearLayout overview = new LinearLayout(this);
-        overview.setOrientation(LinearLayout.VERTICAL);
-        sections[0] = overview;
+        LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        stats.addView(statTile("ADB", "无线调试通道"), new LinearLayout.LayoutParams(0, dp(88), 1f));
+        View statGap = new View(this);
+        stats.addView(statGap, new LinearLayout.LayoutParams(dp(8), 1));
+        stats.addView(statTile("GL12", "临时提权框架"), new LinearLayout.LayoutParams(0, dp(88), 1f));
+        home.addView(stats, cardLp());
 
-        LinearLayout hero = card();
-        hero.setBackground(round(0xFF252536, 24));
-        TextView heroTag = new TextView(this);
-        heroTag.setText("ROOT MANAGER");
-        heroTag.setTextSize(10);
-        heroTag.setLetterSpacing(0.14f);
-        heroTag.setTextColor(ACCENT2);
-        TextView manager = new TextView(this);
-        manager.setText("SukiSU Nova");
-        manager.setTextSize(22);
-        manager.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        manager.setTextColor(TXT);
-        TextView managerNote = new TextView(this);
-        managerNote.setText("当前工程仅适配 SukiSU Nova 管理器");
-        managerNote.setTextSize(12);
-        managerNote.setTextColor(TXT_DIM);
-        managerNote.setPadding(0, dp(4), 0, 0);
-        hero.addView(heroTag);
-        hero.addView(manager, new LinearLayout.LayoutParams(-1, -2));
-        hero.addView(managerNote);
-        overview.addView(hero, cardLp());
+        LinearLayout spec = card();
+        spec.setPadding(dp(16), dp(4), dp(16), dp(4));
+        addSpecRow(spec, "管理器版本", "临时 Root 工具");
+        addSpecRow(spec, "内核版本", safeProperty("os.version"));
+        addSpecRow(spec, "内核适配", "K40 / K40S / K30 Pro");
+        addSpecRow(spec, "提权方式", "GL12 + Shizuku");
+        addSpecRow(spec, "设备型号", android.os.Build.MODEL);
+        addSpecRow(spec, "系统版本", "Android " + android.os.Build.VERSION.RELEASE);
+        addSpecRow(spec, "系统指纹", android.os.Build.FINGERPRINT);
+        home.addView(spec, cardLp());
 
-        LinearLayout state = card();
-        TextView stateLabel = label("设备状态");
-        stateLabel.setTextSize(13);
-        mStateLine = new TextView(this);
-        mStateLine.setText("正在检查运行环境…");
-        mStateLine.setTextSize(17);
-        mStateLine.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        mStateLine.setTextColor(TXT);
-        mStateLine.setPadding(0, dp(8), 0, 0);
-        TextView deviceInfo = new TextView(this);
-        deviceInfo.setText(android.os.Build.MODEL + "   ·   Android " + android.os.Build.VERSION.RELEASE);
-        deviceInfo.setTextSize(11);
-        deviceInfo.setTextColor(TXT_DIM);
-        deviceInfo.setPadding(0, dp(5), 0, 0);
-        state.addView(stateLabel);
-        state.addView(mStateLine);
-        state.addView(deviceInfo);
-        overview.addView(state, cardLp());
+        LinearLayout security = card();
+        addSpecRow(security, "SELinux 状态", "可在 Shell 中查询");
+        addSpecRow(security, "Seccomp 状态", "系统默认");
+        home.addView(security, cardLp());
 
-        LinearLayout warning = card();
-        warning.setBackground(round(0xFF302326, 20));
-        TextView warningTitle = label("兼容性限制");
-        warningTitle.setTextColor(WARN);
-        TextView warningBody = new TextView(this);
-        warningBody.setText("内核模块为 4.19 专用 kernelsu-thyme.ko，仅 SukiSU Nova 可识别。KernelSU 官方版、Magisk、APatch 不适用。");
-        warningBody.setTextSize(12);
-        warningBody.setTextColor(TXT_DIM);
-        warningBody.setLineSpacing(dp(3), 1f);
-        warningBody.setPadding(0, dp(7), 0, 0);
-        warning.addView(warningTitle);
-        warning.addView(warningBody);
-        overview.addView(warning, cardLp());
+        LinearLayout support = new LinearLayout(this);
+        support.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(support, "♥", "支持开发", "SukiSU Nova 保持开源，可前往官方仓库了解项目", "›", true, false,
+                v -> openOfficialRepository());
+        addMenuRow(support, "▤", "了解 SukiSU", "查看内核模块及管理器的官方说明", "›", false, true,
+                v -> openOfficialRepository());
+        home.addView(support, cardLp());
 
+        LinearLayout rootPage = new LinearLayout(this);
+        rootPage.setOrientation(LinearLayout.VERTICAL);
+        rootPage.setPadding(dp(16), dp(12), dp(16), dp(108));
+        addPageTitle(rootPage, "超级用户");
+
+        LinearLayout rootCard = card();
+        rootCard.addView(label("临时 Root"));
+        mRootState = uiText("等待 Shizuku 授权", 15, TXT_DIM, false);
+        mRootState.setPadding(0, dp(8), 0, dp(16));
+        rootCard.addView(mRootState);
         mStart = new Button(this);
         mStart.setText("开始提权");
-        mStart.setTextSize(16);
+        mStart.setTextSize(15);
         mStart.setAllCaps(false);
-        mStart.setTextColor(0xFF241D32);
+        mStart.setTextColor(0xFF26344D);
         mStart.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        mStart.setBackground(round(ACCENT, 18));
+        mStart.setBackground(round(ACCENT, 24));
         mStart.setOnClickListener(v -> {
             if (mRebootPending) { cancelReboot(); return; }
             onRun();
         });
-        LinearLayout.LayoutParams startLp = new LinearLayout.LayoutParams(-1, dp(54));
-        startLp.setMargins(0, dp(16), 0, dp(4));
-        overview.addView(mStart, startLp);
+        rootCard.addView(mStart, new LinearLayout.LayoutParams(-1, dp(52)));
+        rootPage.addView(rootCard, cardLp());
 
-        LinearLayout pair = new LinearLayout(this);
-        pair.setOrientation(LinearLayout.VERTICAL);
-        sections[1] = pair;
-        LinearLayout pairIntro = card();
-        pairIntro.addView(label("无线调试连接"));
-        TextView pairDesc = new TextView(this);
-        pairDesc.setText("先在系统开发者选项中开启无线调试，再输入配对信息。");
-        pairDesc.setTextSize(12);
-        pairDesc.setTextColor(TXT_DIM);
-        pairDesc.setPadding(0, dp(5), 0, dp(10));
-        pairIntro.addView(pairDesc);
-
-        TextView[] stepTv = new TextView[5];
-        String[] stepTitles = {"检测 ADB 端口", "检测配对状态", "连接 ADB 服务", "验证连接状态", "检查现有服务"};
-        mStepDots = new TextView[5];
-        for (int i = 0; i < 5; i++) {
-            LinearLayout line = new LinearLayout(this);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(0, dp(7), 0, dp(7));
-            TextView dot = new TextView(this);
-            dot.setText("•");
-            dot.setTextSize(18);
-            dot.setTextColor(TXT_DIM);
-            dot.setGravity(Gravity.CENTER);
-            line.addView(dot, new LinearLayout.LayoutParams(dp(28), -2));
-            TextView name = new TextView(this);
-            name.setText(stepTitles[i]);
-            name.setTextSize(13);
-            name.setTextColor(TXT);
-            line.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-            stepTv[i] = new TextView(this);
-            stepTv[i].setText("等待");
-            stepTv[i].setTextSize(11);
-            stepTv[i].setTextColor(TXT_DIM);
-            line.addView(stepTv[i]);
-            pairIntro.addView(line);
-            mStepDots[i] = dot;
-        }
-        mStepViews = stepTv;
-        pair.addView(pairIntro, cardLp());
-
-        LinearLayout pairing = card();
-        pairing.addView(label("配对信息"));
-        mPairPort = new EditText(this);
-        mPairPort.setHint("配对端口");
-        mPairPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        mPairCode = new EditText(this);
-        mPairCode.setHint("6 位配对码");
-        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        EditText[] fields = {mPairPort, mPairCode};
-        for (EditText field : fields) {
-            field.setTextSize(14);
-            field.setTextColor(TXT);
-            field.setHintTextColor(TXT_DIM);
-            field.setSingleLine(true);
-            field.setPadding(dp(14), dp(12), dp(14), dp(12));
-            field.setBackground(round(0xFF12141A, 14));
-            LinearLayout.LayoutParams fieldLp = new LinearLayout.LayoutParams(-1, dp(50));
-            fieldLp.topMargin = dp(10);
-            pairing.addView(field, fieldLp);
-        }
-        Button grab = smallBtn("从通知读取配对信息");
-        grab.setOnClickListener(v -> grabPair());
-        LinearLayout.LayoutParams grabLp = new LinearLayout.LayoutParams(-1, dp(46));
-        grabLp.topMargin = dp(12);
-        pairing.addView(grab, grabLp);
-        Button pairButton = smallBtn("打开无线调试并开始配对");
-        pairButton.setOnClickListener(v -> startPairFlow());
-        LinearLayout.LayoutParams pairButtonLp = new LinearLayout.LayoutParams(-1, dp(50));
-        pairButtonLp.topMargin = dp(8);
-        pairing.addView(pairButton, pairButtonLp);
-        pair.addView(pairing, cardLp());
-
-        LinearLayout terminal = new LinearLayout(this);
-        terminal.setOrientation(LinearLayout.VERTICAL);
-        sections[2] = terminal;
-        LinearLayout terminalCard = card();
-        terminalCard.addView(label("Shell 终端"));
-        TextView terminalDesc = new TextView(this);
-        terminalDesc.setText("输入命令并选择执行权限。Root 模式默认关闭。");
-        terminalDesc.setTextSize(12);
-        terminalDesc.setTextColor(TXT_DIM);
-        terminalDesc.setPadding(0, dp(5), 0, dp(10));
-        terminalCard.addView(terminalDesc);
+        LinearLayout terminal = card();
+        terminal.addView(label("Shell 终端"));
+        TextView terminalHint = uiText("输入命令并选择执行权限。Root 模式默认关闭。", 12, TXT_DIM, false);
+        terminalHint.setPadding(0, dp(5), 0, dp(12));
+        terminal.addView(terminalHint);
         mCmd = new EditText(this);
         mCmd.setHint("例如：id   /   getenforce   /   ls /data/adb");
         mCmd.setTextSize(13);
         mCmd.setSingleLine(true);
         mCmd.setTextColor(TXT);
         mCmd.setHintTextColor(TXT_DIM);
-        mCmd.setPadding(dp(14), dp(13), dp(14), dp(13));
-        mCmd.setBackground(round(0xFF12141A, 14));
-        terminalCard.addView(mCmd);
+        mCmd.setPadding(dp(14), dp(12), dp(14), dp(12));
+        mCmd.setBackground(round(0xFF171A1F, 14));
+        terminal.addView(mCmd, new LinearLayout.LayoutParams(-1, dp(50)));
         LinearLayout terminalActions = new LinearLayout(this);
         terminalActions.setGravity(Gravity.CENTER_VERTICAL);
-        terminalActions.setPadding(0, dp(12), 0, 0);
+        terminalActions.setPadding(0, dp(10), 0, 0);
         mRootSw = new android.widget.CheckBox(this);
         mRootSw.setText("使用 Root 权限");
         mRootSw.setTextSize(12);
         mRootSw.setTextColor(TXT_DIM);
         mRootSw.setChecked(false);
+        mRootSw.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         terminalActions.addView(mRootSw, new LinearLayout.LayoutParams(0, -2, 1f));
         mRunBtn = smallBtn("执行命令");
         mRunBtn.setOnClickListener(v -> runCmd());
-        terminalActions.addView(mRunBtn, new LinearLayout.LayoutParams(dp(116), dp(44)));
-        terminalCard.addView(terminalActions);
-        terminal.addView(terminalCard, cardLp());
+        terminalActions.addView(mRunBtn, new LinearLayout.LayoutParams(dp(112), dp(44)));
+        terminal.addView(terminalActions);
+        rootPage.addView(terminal, cardLp());
 
-        LinearLayout logs = new LinearLayout(this);
-        logs.setOrientation(LinearLayout.VERTICAL);
-        sections[3] = logs;
-        LinearLayout logCard = card();
-        logCard.addView(label("运行日志"));
-        TextView logHint = new TextView(this);
-        logHint.setText("执行记录与诊断信息");
-        logHint.setTextSize(11);
-        logHint.setTextColor(TXT_DIM);
-        logHint.setPadding(0, dp(4), 0, dp(8));
-        logCard.addView(logHint);
+        LinearLayout modulePage = new LinearLayout(this);
+        modulePage.setOrientation(LinearLayout.VERTICAL);
+        modulePage.setPadding(dp(16), dp(12), dp(16), dp(108));
+        addPageTitle(modulePage, "模块");
+
+        LinearLayout moduleCard = card();
+        moduleCard.addView(label("内核模块"));
+        TextView moduleDesc = uiText("SukiSU 兼容内核模块随工具内置。实际加载目标由当前内核版本自动判断。", 12, TXT_DIM, false);
+        moduleDesc.setPadding(0, dp(6), 0, dp(12));
+        moduleDesc.setLineSpacing(dp(2), 1f);
+        moduleCard.addView(moduleDesc);
+        addSpecRow(moduleCard, "模块文件", "kernelsu-thyme.ko");
+        addSpecRow(moduleCard, "适配设备", "K40 / K40S / K30 Pro");
+        addSpecRow(moduleCard, "配套脚本", "ksu-setup.sh");
+        modulePage.addView(moduleCard, cardLp());
+
+        LinearLayout pairing = card();
+        pairing.addView(label("无线调试配对"));
+        TextView pairDesc = uiText("在系统开发者选项中开启无线调试，再使用配对码建立 ADB 通道。", 12, TXT_DIM, false);
+        pairDesc.setPadding(0, dp(5), 0, dp(8));
+        pairDesc.setLineSpacing(dp(2), 1f);
+        pairing.addView(pairDesc);
+
+        String[] stepNames = {"检测 ADB 端口", "检测配对状态", "连接 ADB 服务", "验证连接状态", "检查现有服务"};
+        mStepViews = new TextView[5];
+        mStepDots = new TextView[5];
+        for (int i = 0; i < stepNames.length; i++) {
+            LinearLayout stepRow = new LinearLayout(this);
+            stepRow.setGravity(Gravity.CENTER_VERTICAL);
+            stepRow.setPadding(0, dp(7), 0, dp(7));
+            TextView dot = uiText("○", 17, TXT_DIM, true);
+            dot.setGravity(Gravity.CENTER);
+            stepRow.addView(dot, new LinearLayout.LayoutParams(dp(28), -2));
+            TextView stepName = uiText(stepNames[i], 13, TXT, false);
+            stepRow.addView(stepName, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView stepValue = uiText("待检测", 11, TXT_DIM, false);
+            stepRow.addView(stepValue);
+            pairing.addView(stepRow);
+            mStepDots[i] = dot;
+            mStepViews[i] = stepValue;
+        }
+
+        mPairPort = new EditText(this);
+        mPairPort.setHint("配对端口");
+        mPairPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        mPairCode = new EditText(this);
+        mPairCode.setHint("6 位配对码");
+        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        EditText[] pairFields = {mPairPort, mPairCode};
+        for (EditText field : pairFields) {
+            field.setTextSize(14);
+            field.setSingleLine(true);
+            field.setTextColor(TXT);
+            field.setHintTextColor(TXT_DIM);
+            field.setPadding(dp(14), dp(12), dp(14), dp(12));
+            field.setBackground(round(0xFF171A1F, 14));
+            LinearLayout.LayoutParams fieldLp = new LinearLayout.LayoutParams(-1, dp(50));
+            fieldLp.topMargin = dp(8);
+            pairing.addView(field, fieldLp);
+        }
+        Button grab = smallBtn("从通知读取配对信息");
+        grab.setOnClickListener(v -> grabPair());
+        LinearLayout.LayoutParams grabLp = new LinearLayout.LayoutParams(-1, dp(44));
+        grabLp.topMargin = dp(12);
+        pairing.addView(grab, grabLp);
+        Button pairButton = smallBtn("打开无线调试并开始配对");
+        pairButton.setOnClickListener(v -> startPairFlow());
+        LinearLayout.LayoutParams pairButtonLp = new LinearLayout.LayoutParams(-1, dp(48));
+        pairButtonLp.topMargin = dp(8);
+        pairing.addView(pairButton, pairButtonLp);
+        modulePage.addView(pairing, cardLp());
+
+        LinearLayout logs = card();
+        logs.addView(label("运行日志"));
+        TextView logSub = uiText("执行记录与诊断信息", 11, TXT_DIM, false);
+        logSub.setPadding(0, dp(4), 0, dp(8));
+        logs.addView(logSub);
         ScrollView logScroll = new ScrollView(this);
         mLog = new TextView(this);
         mLog.setTextSize(12);
-        mLog.setTextColor(0xFFB9B9C0);
+        mLog.setTextColor(0xFFC3C7D0);
         mLog.setTypeface(Typeface.MONOSPACE);
         mLog.setTextIsSelectable(true);
         mLog.setPadding(dp(12), dp(12), dp(12), dp(12));
-        mLog.setBackground(round(0xFF12141A, 12));
+        mLog.setBackground(round(0xFF171A1F, 12));
         logScroll.addView(mLog);
-        logCard.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(300)));
-        logs.addView(logCard, cardLp());
-
+        logs.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(210)));
         LinearLayout logActions = new LinearLayout(this);
-        logActions.setOrientation(LinearLayout.HORIZONTAL);
+        logActions.setPadding(0, dp(10), 0, 0);
         mExport = smallBtn("复制日志");
         mExport.setOnClickListener(v -> copyLog());
         mExport.setOnLongClickListener(v -> { exportLog(); return true; });
-        logActions.addView(mExport, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        logActions.addView(mExport, new LinearLayout.LayoutParams(0, dp(44), 1f));
         View actionGap = new View(this);
-        logActions.addView(actionGap, new LinearLayout.LayoutParams(dp(10), 1));
+        logActions.addView(actionGap, new LinearLayout.LayoutParams(dp(8), 1));
         mVerify = smallBtn("复制命令");
         mVerify.setOnClickListener(v -> copyCmd());
         mVerify.setOnLongClickListener(v -> { verify(); return true; });
-        logActions.addView(mVerify, new LinearLayout.LayoutParams(0, dp(46), 1f));
-        logs.addView(logActions, cardLp());
+        logActions.addView(mVerify, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        logs.addView(logActions);
+        modulePage.addView(logs, cardLp());
 
+        LinearLayout settings = new LinearLayout(this);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        settings.setPadding(dp(16), dp(12), dp(16), dp(108));
+        addPageTitle(settings, "设置");
+
+        LinearLayout general = new LinearLayout(this);
+        general.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(general, "▤", "界面风格", "选择应用的界面风格", "Material", true, false,
+                v -> toast("当前版本使用 Material 深色界面"));
+        addMenuRow(general, "◎", "语言", "选择应用显示语言", "跟随系统", false, false,
+                v -> toast("当前版本跟随系统语言"));
+        addMenuRow(general, "●", "主题设置", "自定义更多主题选项", "›", false, false,
+                v -> toast("当前版本采用固定蓝灰色 Material 配色"));
+        addMenuRow(general, "▣", "主题商店", "浏览 SukiSU Nova 官方项目", "›", false, true,
+                v -> openOfficialRepository());
+        settings.addView(general, cardLp());
+
+        LinearLayout profile = new LinearLayout(this);
+        profile.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(profile, "▤", "App Profile 模板", "当前工具采用固定的临时提权流程", "›", true, true,
+                v -> toast("当前工具不提供 App Profile 模板"));
+        settings.addView(profile, cardLp());
+
+        LinearLayout extensions = new LinearLayout(this);
+        extensions.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(extensions, "▦", "拓展功能", "GL12 内核提权与 Shizuku 通道", "›", true, true,
+                v -> selectPage(1));
+        settings.addView(extensions, cardLp());
+
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(tools, "▦", "工具", "无线调试配对、Shell 与运行日志", "›", true, true,
+                v -> selectPage(2));
+        settings.addView(tools, cardLp());
+
+        LinearLayout rootPrefs = new LinearLayout(this);
+        rootPrefs.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(rootPrefs, "◷", "临时 Root 默认时长", "提权仅在当前运行周期有效，重启后失效", "本次会话", true, true,
+                v -> toast("临时 Root 不设置固定时长；设备重启后失效"));
+        settings.addView(rootPrefs, cardLp());
+
+        LinearLayout securityPrefs = new LinearLayout(this);
+        securityPrefs.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(securityPrefs, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
+                v -> onChipClick());
+        addMenuRow(securityPrefs, "▧", "通知读取", "用于自动读取无线调试配对码", "›", false, false,
+                v -> {
+                    try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+                    catch (Throwable t) { toast("无法打开通知读取设置"); }
+                });
+        addMenuRow(securityPrefs, "⌘", "Shell Root 权限", "默认关闭；需要时在终端页手动启用", "关闭", false, true,
+                v -> selectPage(1));
+        settings.addView(securityPrefs, cardLp());
+
+        LinearLayout diagnostics = new LinearLayout(this);
+        diagnostics.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(diagnostics, "▧", "发送日志", "复制运行日志，便于问题诊断", "›", true, false,
+                v -> copyLog());
+        addMenuRow(diagnostics, "ⓘ", "关于", "临时 Root 工具 · SukiSU Nova 兼容方案", "›", false, true,
+                v -> openOfficialRepository());
+        settings.addView(diagnostics, cardLp());
+
+        ScrollView[] pages = {
+                createPage(home), createPage(rootPage),
+                createPage(modulePage), createPage(settings)
+        };
+        mPages = pages;
+        String[] navNames = {"主页", "超级用户", "模块", "设置"};
+        String[] navGlyphs = {"⌂", "⬡", "✣", "⚙"};
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setOrientation(LinearLayout.HORIZONTAL);
+        navigation.setGravity(Gravity.CENTER_VERTICAL);
+        navigation.setPadding(dp(7), dp(6), dp(7), dp(6));
+        navigation.setBackground(round(0xFF22262F, 38));
+        mNavItems = new LinearLayout[4];
+        mNavIcons = new TextView[4];
+        mNavLabels = new TextView[4];
         for (int i = 0; i < 4; i++) {
-            final int index = i;
-            TextView tab = new TextView(this);
-            tab.setText(tabNames[i]);
-            tab.setTextSize(11);
-            tab.setGravity(Gravity.CENTER);
-            tab.setTextColor(i == 0 ? BG : TXT_DIM);
-            tab.setPadding(dp(7), dp(11), dp(7), dp(11));
-            tab.setBackground(round(i == 0 ? ACCENT : CARD, 14));
-            LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(0, dp(42), 1f);
-            if (i > 0) tabLp.leftMargin = dp(6);
-            nav.addView(tab, tabLp);
-            tabs[i] = tab;
-            tab.setOnClickListener(v -> {
-                for (int j = 0; j < 4; j++) {
-                    sections[j].setVisibility(j == index ? View.VISIBLE : View.GONE);
-                    tabs[j].setTextColor(j == index ? BG : TXT_DIM);
-                    tabs[j].setBackground(round(j == index ? ACCENT : CARD, 14));
-                }
-            });
+            final int pageIndex = i;
+            LinearLayout item = new LinearLayout(this);
+            item.setGravity(Gravity.CENTER);
+            item.setOrientation(LinearLayout.HORIZONTAL);
+            item.setPadding(dp(5), 0, dp(5), 0);
+            TextView icon = uiText(navGlyphs[i], 22, TXT_DIM, false);
+            icon.setGravity(Gravity.CENTER);
+            TextView caption = uiText(navNames[i], 10, BG, true);
+            caption.setPadding(dp(3), 0, dp(2), 0);
+            caption.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+            item.addView(icon);
+            item.addView(caption);
+            item.setBackground(round(i == 0 ? ACCENT : 0x0022262F, 28));
+            navigation.addView(item, new LinearLayout.LayoutParams(0, dp(50), 1f));
+            mNavItems[i] = item;
+            mNavIcons[i] = icon;
+            mNavLabels[i] = caption;
+            item.setOnClickListener(v -> selectPage(pageIndex));
         }
 
-        root.addView(nav);
-        for (int i = 0; i < 4; i++) {
-            root.addView(sections[i], new LinearLayout.LayoutParams(-1, -2));
-            sections[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < pages.length; i++) {
+            root.addView(pages[i], new FrameLayout.LayoutParams(-1, -1));
+            pages[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
         }
-        page.addView(root, new ScrollView.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM);
+        navLp.leftMargin = dp(18);
+        navLp.rightMargin = dp(18);
+        navLp.bottomMargin = dp(10);
+        root.addView(navigation, navLp);
+        selectPage(0);
+        return root;
+    }
+
+    private ScrollView createPage(LinearLayout content) {
+        ScrollView page = new ScrollView(this);
+        page.setFillViewport(false);
+        page.setClipToPadding(false);
+        page.setVerticalScrollBarEnabled(false);
+        page.setBackgroundColor(BG);
+        page.addView(content, new ScrollView.LayoutParams(-1, -2));
         return page;
     }
 
-'''
-s = s[:start] + new_method + s[end:]
+    private void selectPage(int index) {
+        if (mPages == null || index < 0 || index >= mPages.length) return;
+        mSelectedPage = index;
+        for (int i = 0; i < mPages.length; i++) {
+            mPages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+            mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
+            mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
+            mNavLabels[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+        }
+    }
 
-# The new interface uses a conservative default for privileged shell execution.
-if s.count("mRootSw.setChecked(false);") != 1:
-    raise SystemExit("Root-default safety check failed")
+    private void addPageTitle(LinearLayout page, String title) {
+        TextView heading = uiText(title, 29, TXT, false);
+        heading.setPadding(0, dp(12), 0, dp(8));
+        page.addView(heading);
+    }
+
+    private TextView uiText(String value, float size, int color, boolean bold) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        if (bold) text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        return text;
+    }
+
+    private TextView statusTag(String value, int background, int foreground) {
+        TextView tag = uiText(value, 10, foreground, false);
+        tag.setPadding(dp(8), dp(5), dp(8), dp(5));
+        tag.setBackground(round(background, 7));
+        return tag;
+    }
+
+    private LinearLayout statTile(String value, String caption) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(14), dp(10), dp(14), dp(10));
+        tile.setBackground(round(CARD, 22));
+        TextView valueText = uiText(value, 25, TXT, true);
+        TextView captionText = uiText(caption, 11, TXT_DIM, false);
+        captionText.setPadding(0, dp(2), 0, 0);
+        tile.addView(valueText);
+        tile.addView(captionText);
+        return tile;
+    }
+
+    private void addSpecRow(LinearLayout parent, String title, String value) {
+        if (parent.getChildCount() > 0) {
+            View divider = new View(this);
+            divider.setBackgroundColor(0xFF3A3D46);
+            parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(13), 0, dp(13));
+        TextView key = uiText(title, 13, TXT_DIM, false);
+        row.addView(key, new LinearLayout.LayoutParams(0, -2, 0.9f));
+        TextView val = uiText(value == null ? "未知" : value, 12, TXT, false);
+        val.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        val.setTypeface(Typeface.MONOSPACE);
+        val.setMaxLines(3);
+        row.addView(val, new LinearLayout.LayoutParams(0, -2, 1.35f));
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addMenuRow(LinearLayout group, String glyph, String title, String summary,
+                            String trailing, boolean first, boolean last,
+                            View.OnClickListener listener) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        row.setBackground(roundedCorners(CARD, first ? 23 : 6, last ? 23 : 6));
+        TextView icon = uiText(glyph, 20, ACCENT2, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(round(CARD2, 14));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(12), 0, dp(6), 0);
+        TextView headline = uiText(title, 16, TXT, false);
+        words.addView(headline);
+        if (summary != null && !summary.isEmpty()) {
+            TextView supporting = uiText(summary, 12, TXT_DIM, false);
+            supporting.setGravity(Gravity.TOP);
+            supporting.setLineSpacing(dp(2), 1f);
+            supporting.setMaxLines(3);
+            words.addView(supporting, new LinearLayout.LayoutParams(-1, -2));
+        }
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (trailing != null && !trailing.isEmpty()) {
+            TextView end = uiText(trailing, trailing.equals("›") ? 23 : 12, trailing.equals("›") ? TXT_DIM : ACCENT2, false);
+            end.setGravity(Gravity.CENTER);
+            row.addView(end);
+        }
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        if (!first) rowLp.topMargin = dp(2);
+        group.addView(row, rowLp);
+        if (listener != null) {
+            row.setClickable(true);
+            row.setOnClickListener(listener);
+        }
+    }
+
+    private GradientDrawable roundedCorners(int color, float top, float bottom) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadii(new float[]{dp(top), dp(top), dp(top), dp(top),
+                dp(bottom), dp(bottom), dp(bottom), dp(bottom)});
+        return drawable;
+    }
+
+    private String safeProperty(String key) {
+        try {
+            String value = System.getProperty(key);
+            return value == null || value.isEmpty() ? "未知" : value;
+        } catch (Throwable ignored) {
+            return "未知";
+        }
+    }
+
+    private void openOfficialRepository() {
+        try {
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/SukiSU-Nova/SukiSU-Nova")));
+        } catch (Throwable t) {
+            toast("无法打开官方仓库");
+        }
+    }
+
+'''
+helpers = ""
+s = s[:start] + new_method + helpers + s[end:]
+
+state_old = """            mStateLine.setText(s);
+            mStateLine.setTextColor(color);"""
+state_new = """            mStateLine.setText(s);
+            mStateLine.setTextColor(color);
+            if (mRootState != null) {
+                mRootState.setText(s);
+                mRootState.setTextColor(color);
+            }"""
+if s.count(state_old) != 1:
+    raise SystemExit("Could not locate setState body")
+s = s.replace(state_old, state_new, 1)
+
 if s.count("private View buildUi()") != 1 or s.count("private LinearLayout card()") != 1:
     raise SystemExit("UI method boundary check failed")
+if s.count("private void selectPage(int index)") != 1:
+    raise SystemExit("Navigation method was not inserted")
+if s.count("mRootSw.setChecked(false);") != 1:
+    raise SystemExit("Root-default safety check failed")
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
 path.write_text(s, encoding="utf-8")
-print("Full UI replacement applied; build intentionally not run.")
+print("SukiSU Nova-inspired four-tab UI applied. APK build intentionally not run.")
 
 # Keep dependency downloads resilient for a future manually-triggered build.
 build_path = Path("build.sh")
