@@ -1425,7 +1425,7 @@ adb_old = """    private void ensureAdb() {
         sh("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
         mAdbReady = true;
     }"""
-adb_new = """    private boolean ensureAdb() {\n        return ensureLocalAdb();\n    }"
+adb_new = """    private boolean ensureAdb() {\n        return ensureLocalAdb();\n    }"""
 if s.count(adb_old) != 1:
     raise SystemExit("Could not locate ensureAdb implementation")
 s = s.replace(adb_old, adb_new, 1)
