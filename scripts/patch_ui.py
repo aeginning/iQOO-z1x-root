@@ -59,6 +59,45 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
+# Show the temporary-root safety notice on every fresh app entry.
+notice_method = r'''    private void showRiskNotice() {
+        String notice = "本应用用于在您自有或已获明确授权的设备上进行临时提权测试/研究。临时Root并非“无痕”或“绝对安全”，使用前请完整阅读并确认：\\n\\n"
+                + "1. 风险自担：临时提权可能造成数据丢失、系统崩溃、无限重启、功能异常、OTA失败、保修/服务条款失效，极端情况下设备无法恢复。\\n\\n"
+                + "2. 安全降级：提权期间系统安全策略可能被放宽，恶意应用可能借机获取敏感权限。请仅安装可信应用，避免登录支付、银行、企业账户。\\n\\n"
+                + "3. “临时”不等于可逆：会话中修改的文件、模块、配置可能残留；重启不保证完全清除。本应用不承诺“无残留、无风险、100%成功”。\\n\\n"
+                + "4. 使用前提：先备份重要数据，确认官方恢复/刷机方式，保持电量充足，关闭不必要的敏感账户；仅使用本应用官方渠道版本。\\n\\n"
+                + "5. 禁止行为：不得用于非法访问、绕过DRM/付费、攻击他人设备、传播漏洞利用或破坏他人系统；不得在非授权设备上使用。\\n\\n"
+                + "6. 兼容性与责任：不同机型/系统版本差异大，本应用不保证兼容性和成功率。因使用本应用产生的直接或间接损失，由使用者自行承担；开发者仅在法律允许范围内承担责任。\\n\\n"
+                + "确认：我已阅读并理解上述风险，知晓临时Root可能造成设备损坏和数据丢失，并自愿在自有/授权设备上使用。";
+        android.widget.TextView body = new android.widget.TextView(this);
+        body.setText(notice);
+        body.setTextSize(14);
+        body.setTextColor(TXT);
+        body.setLineSpacing(dp(4), 1.0f);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("临时Root工具风险提示与使用须知")
+                .setView(scroll, dp(20), dp(4), dp(20), dp(4))
+                .setPositiveButton("我已阅读并理解，继续使用", (dialog, which) -> { })
+                .setNegativeButton("退出应用", (dialog, which) -> finish())
+                .setCancelable(false)
+                .show();
+    }
+
+'''
+notice_anchor = "    private View buildUi() {"
+if s.count(notice_anchor) != 1:
+    raise SystemExit("Could not locate buildUi for risk notice method")
+s = s.replace(notice_anchor, notice_method + notice_anchor, 1)
+create_match = re.search(r"(?m)^(\\s*)setContentView\\([^;]+;\\s*$", s)
+if create_match is None:
+    raise SystemExit("Could not locate setContentView to display risk notice")
+create_line = create_match.group(0)
+if "showRiskNotice()" not in s:
+    s = s.replace(create_line, create_line + "\\n" + create_match.group(1) + "showRiskNotice();", 1)
+
 field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private volatile String mAdbEndpoint = "";\n    private File mAdbBinary;
     private View[] mPages;
     private LinearLayout[] mNavItems;
