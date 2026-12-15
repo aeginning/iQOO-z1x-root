@@ -67,9 +67,9 @@ field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuSta
     private View mThemePage;
     private LinearLayout mNavigation, mThemeContentHost;
     private LinearLayout[] mThemeCategoryTiles;
-    private int mThemeMode, mThemeColor, mPaletteStyle, mBackgroundStyle;
+    private int mThemeMode, mThemeColor, mPaletteStyle, mBackgroundStyle, mIconSizeChoice, mCustomAccentColor;
     private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mThemeCategory;
-    private float mTextScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
+    private float mTextScale = 1f, mIconScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
     private boolean mFloatingNavigation = true, mShowAllNavLabels;
     private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
 # Replace the TextView declaration that owns the original log view. Do not
@@ -103,11 +103,11 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setPadding(dp(16), dp(12), dp(16), dp(108));
+        home.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
 
         LinearLayout homeHeader = new LinearLayout(this);
         homeHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView store = uiText("▤", 25, TXT, true);
+        TextView store = uiText("▤", 25 * mIconScale, TXT, true);
         store.setGravity(Gravity.CENTER);
         store.setBackground(round(CARD, 15));
         homeHeader.addView(store, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -192,7 +192,7 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout rootPage = new LinearLayout(this);
         rootPage.setOrientation(LinearLayout.VERTICAL);
-        rootPage.setPadding(dp(16), dp(12), dp(16), dp(108));
+        rootPage.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(rootPage, "终端");
 
         LinearLayout rootCard = card();
@@ -255,7 +255,7 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout modulePage = new LinearLayout(this);
         modulePage.setOrientation(LinearLayout.VERTICAL);
-        modulePage.setPadding(dp(16), dp(12), dp(16), dp(108));
+        modulePage.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(modulePage, "无线调试");
 
         LinearLayout wirelessIntro = card();
@@ -282,17 +282,17 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout pairing = card();
         pairing.addView(label("配对（仅需一次）"));
-        TextView pairDesc = uiText("在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。系统配对通知出现后，本应用会自动读取配对码并完成配对。", 13, TXT, false);
+        TextView pairDesc = uiText("在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。本应用会显示可输入六位配对码的通知；请在通知中手动输入系统显示的配对码。", 13, TXT, false);
         pairDesc.setPadding(0, dp(7), 0, dp(12));
         pairDesc.setLineSpacing(dp(4), 1f);
         pairing.addView(pairDesc);
         Button pairButton = smallBtn("开始配对");
         pairButton.setOnClickListener(v -> startPairFlow());
         pairing.addView(pairButton, new LinearLayout.LayoutParams(-1, dp(48)));
-        TextView pairStatus = uiText("如未收到配对码通知，可点击下方按钮打开本应用通知设置。", 11, TXT_DIM, false);
+        TextView pairStatus = uiText("请允许本应用发送通知；配对码需要在本应用弹出的通知中手动输入。", 11, TXT_DIM, false);
         pairStatus.setPadding(0, dp(9), 0, 0);
         pairing.addView(pairStatus);
-        Button notificationSettings = smallBtn("打开通知");
+        Button notificationSettings = smallBtn("通知权限设置");
         notificationSettings.setOnClickListener(v -> {
             try {
                 android.content.Intent intent = new android.content.Intent("android.settings.APP_NOTIFICATION_SETTINGS");
@@ -321,14 +321,14 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setPadding(dp(16), dp(12), dp(16), dp(108));
+        settings.setPadding(dp(16), dp(12), dp(16), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(settings, "关于应用");
 
         LinearLayout aboutHeader = card();
         aboutHeader.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout appIdentity = new LinearLayout(this);
         appIdentity.setGravity(Gravity.CENTER_VERTICAL);
-        TextView appMark = uiText("◈", 30, ACCENT2, true);
+        TextView appMark = uiText("◈", 30 * mIconScale, ACCENT2, true);
         appMark.setGravity(Gravity.CENTER);
         appMark.setBackground(round(CARD2, 18));
         appIdentity.addView(appMark, new LinearLayout.LayoutParams(dp(58), dp(58)));
@@ -396,7 +396,7 @@ new_method = r'''    private View buildUi() {
             item.setGravity(Gravity.CENTER);
             item.setOrientation(LinearLayout.HORIZONTAL);
             item.setPadding(dp(5), 0, dp(5), 0);
-            TextView icon = uiText(navGlyphs[i], 22, TXT_DIM, false);
+            TextView icon = uiText(navGlyphs[i], 22 * mIconScale, TXT_DIM, false);
             icon.setGravity(Gravity.CENTER);
             TextView caption = uiText(navNames[i], 10, BG, true);
             caption.setPadding(dp(3), 0, dp(2), 0);
@@ -457,6 +457,9 @@ new_method = r'''    private View buildUi() {
             mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
             mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
             mNavLabels[i].setVisibility(mShowAllNavLabels || i == index ? View.VISIBLE : View.GONE);
+            mNavLabels[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
+            mNavItems[i].setSelected(i == index);
+            mNavItems[i].setContentDescription(mNavLabels[i].getText());
         }
     }
 
@@ -576,6 +579,42 @@ new_method = r'''    private View buildUi() {
             case "设置界面对比度并可恢复默认外观。": return "Adjust interface contrast or restore the default appearance.";
             case "本工具没有内置第三方主题包商店。": return "This utility does not include a third-party theme store.";
             case "重置主题": return "Reset theme";
+            case "文字与图标": return "Text & icons";
+            case "交互反馈": return "Interaction feedback";
+            case "图标大小": return "Icon size";
+            case "调整导航、页面和菜单图标的大小。": return "Adjust navigation, page and menu icon sizes.";
+            case "自定义强调色会覆盖预设主题色；选择预设色可恢复。": return "A custom accent overrides the preset. Select a preset to restore it.";
+            case "调整自定义强调色": return "Customize accent color";
+            case "色相": return "Hue";
+            case "饱和度": return "Saturation";
+            case "亮度": return "Brightness";
+            case "自定义强调色": return "Custom accent";
+            case "应用": return "Apply";
+            case "恢复预设": return "Restore preset";
+            case "通知权限设置": return "Notification settings";
+            case "请允许本应用发送通知；配对码需要在本应用弹出的通知中手动输入。": return "Allow notifications, then enter the six-digit pairing code in this app's notification.";
+            case "在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。本应用会显示可输入六位配对码的通知；请在通知中手动输入系统显示的配对码。": return "Start pairing here. Enable Wireless debugging, choose “Pair device with pairing code”, then enter the six-digit code in this app's notification.";
+            case "当前：简体中文 · 点击切换界面语言": return "Current: Simplified Chinese · Tap to change language";
+            case "Shizuku 已运行并获授权": return "Shizuku running · Authorized";
+            case "Shizuku 运行中 · 尚未授权": return "Shizuku running · Not authorized";
+            case "Shizuku 未运行": return "Shizuku not running";
+            case "Shizuku 服务运行且应用授权已获得": return "Shizuku is running and this app is authorized";
+            case "Shizuku 服务已运行，但应用尚未获得授权": return "Shizuku is running, but this app is not authorized";
+            case "Shizuku 未运行；无线调试 ADB Shell 已连接（uid=shell，尚非 Root）": return "Shizuku is stopped; wireless ADB Shell is connected (uid=shell, not Root)";
+            case "Shizuku 未运行；无线调试配对不等于 Shell 已连接": return "Shizuku is stopped; pairing does not mean a Shell connection is ready";
+            case "🟢 已授权": return "🟢 Authorized";
+            case "🟠 运行中·未授权": return "🟠 Running · Not authorized";
+            case "🔴 未运行": return "🔴 Not running";
+            case "🟢 ADB Shell 可用": return "🟢 ADB Shell ready";
+            case "🔴 尚无 Shell 通道": return "🔴 No Shell connection";
+            case "当前方案：": return "Current scheme: ";
+            case "更改方案 ▴": return "Change scheme ▴";
+            case " · 更改方案 ▾": return " · Change scheme ▾";
+            case "无线调试 Shell（非 Root）": return "Wireless debugging Shell (not Root)";
+            case " · 可用": return " · Ready";
+            case " · 未授权": return " · Not authorized";
+            case "无线调试 Shell · 可用（uid=shell，非 Root）": return "Wireless debugging Shell ready (uid=shell, not Root)";
+            case "无线调试 Shell · 未建立": return "Wireless debugging Shell not connected";
 
             case "语言 / Language": return "Language";
             case "当前：": return "Current: ";
@@ -641,11 +680,11 @@ new_method = r'''    private View buildUi() {
         int shizukuStatusColor = shizukuGranted ? 0xFF9BE6B0
                 : (shizukuRunning ? 0xFFFFC36B : 0xFFFF9A9A);
         if (mChip != null) {
-            mChip.setText(shizukuStatus);
+            mChip.setText(tr(shizukuStatus));
             mChip.setTextColor(shizukuStatusColor);
         }
         if (mStateLine != null) {
-            mStateLine.setText(shizukuStatus);
+            mStateLine.setText(tr(shizukuStatus));
             mStateLine.setTextColor(shizukuGranted ? 0xFF245B3A
                     : (shizukuRunning ? 0xFF76551F : 0xFF8A3030));
         }
@@ -654,15 +693,15 @@ new_method = r'''    private View buildUi() {
                 : (shizukuRunning ? "Shizuku 服务已运行，但应用尚未获得授权"
                 : (wirelessEnabled ? "Shizuku 未运行；无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
                 : "Shizuku 未运行；无线调试配对不等于 Shell 已连接"));
-        if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
+        if (mHomePermissionHint != null) mHomePermissionHint.setText(tr(permissionHint));
         if (mShizukuStatusValue != null) {
-            mShizukuStatusValue.setText(shizukuGranted ? "🟢 已授权"
-                    : (shizukuRunning ? "🟠 运行中·未授权" : "🔴 未运行"));
+            mShizukuStatusValue.setText(tr(shizukuGranted ? "🟢 已授权"
+                    : (shizukuRunning ? "🟠 运行中·未授权" : "🔴 未运行")));
             mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A
                     : (shizukuRunning ? 0xFFFFC36B : 0xFFFF7777));
         }
         if (mWirelessStatusValue != null) {
-            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道");
+            mWirelessStatusValue.setText(tr(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道"));
             mWirelessStatusValue.setTextColor(wirelessEnabled ? 0xFF78D99A : 0xFFFF7777);
         }
         refreshExecutionSchemePicker();
@@ -711,7 +750,7 @@ new_method = r'''    private View buildUi() {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(14), dp(12), dp(14), dp(12));
         row.setBackground(roundedCorners(CARD, first ? 23 : 6, last ? 23 : 6));
-        TextView icon = uiText(glyph, 20, ACCENT2, true);
+        TextView icon = uiText(glyph, 20 * mIconScale, ACCENT2, true);
         icon.setGravity(Gravity.CENTER);
         icon.setBackground(round(CARD2, 14));
         row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -844,7 +883,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         else {
             refreshExecutionSchemePicker();
             mSchemePanel.setVisibility(View.VISIBLE);
-            mRootState.setText("更改方案 ▴");
+            mRootState.setText(tr("更改方案 ▴"));
         }
     }
 
@@ -856,7 +895,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
     private void updateExecutionSchemeLabel() {
         if (mRootState == null) return;
         String name = mExecutionScheme == 0 ? "Shizuku 授权" : "无线调试 Shell（非 Root）";
-        mRootState.setText("当前方案：" + name + " · 更改方案 ▾");
+        mRootState.setText(tr("当前方案：") + tr(name) + tr(" · 更改方案 ▾"));
         if (mSchemeShizukuOption != null) mSchemeShizukuOption.setBackground(
                 round(mExecutionScheme == 0 ? 0xFF454052 : 0x00292D38, 12));
         if (mSchemeAdbOption != null) mSchemeAdbOption.setBackground(
@@ -873,12 +912,12 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         if (mSchemeShizukuOption != null) {
             mSchemeShizukuOption.setEnabled(shizukuReady);
             mSchemeShizukuOption.setAlpha(shizukuReady ? 1f : 0.38f);
-            mSchemeShizukuOption.setText("Shizuku 授权" + (shizukuReady ? " · 可用" : " · 未授权"));
+            mSchemeShizukuOption.setText(tr("Shizuku 授权") + (shizukuReady ? tr(" · 可用") : tr(" · 未授权")));
         }
         if (mSchemeAdbOption != null) {
             mSchemeAdbOption.setEnabled(mAdbShellReady);
             mSchemeAdbOption.setAlpha(mAdbShellReady ? 1f : 0.38f);
-            mSchemeAdbOption.setText(mAdbShellReady ? "无线调试 Shell · 可用（uid=shell，非 Root）" : "无线调试 Shell · 未建立");
+            mSchemeAdbOption.setText(tr(mAdbShellReady ? "无线调试 Shell · 可用（uid=shell，非 Root）" : "无线调试 Shell · 未建立"));
         }
         updateExecutionSchemeLabel();
     }
@@ -956,6 +995,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         mPaletteStyle = p.getInt("palette_style", 0);
         mBackgroundStyle = p.getInt("background_style", 0);
         mTextSizeChoice = p.getInt("text_size", 1);
+        mIconSizeChoice = p.getInt("icon_size", 1);
+        mCustomAccentColor = p.getInt("custom_accent_color", 0);
         mCardShapeChoice = p.getInt("card_shape", 1);
         mCardSpacingChoice = p.getInt("card_spacing", 1);
         mFloatingNavigation = p.getBoolean("floating_navigation", true);
@@ -965,6 +1006,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         mHighContrast = p.getBoolean("high_contrast", false);
         mThemeCategory = p.getInt("theme_category", 0);
         mTextScale = mTextSizeChoice == 0 ? 0.92f : (mTextSizeChoice == 2 ? 1.10f : 1.0f);
+        mIconScale = mIconSizeChoice == 0 ? 0.88f : (mIconSizeChoice == 2 ? 1.16f : 1.0f);
         mCardRadius = mCardShapeChoice == 0 ? 16f : (mCardShapeChoice == 2 ? 30f : 24f);
         mCardSpacing = mCardSpacingChoice == 0 ? 10f : (mCardSpacingChoice == 2 ? 19f : 14f);
         applyThemeColors();
@@ -1009,6 +1051,14 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             TXT = 0xFF1B1D24;
             TXT_DIM = mHighContrast ? 0xFF454A57 : 0xFF626775;
         }
+
+        if (mCustomAccentColor != 0) {
+            ACCENT = mCustomAccentColor;
+            float[] customHsv = new float[3];
+            android.graphics.Color.colorToHSV(mCustomAccentColor, customHsv);
+            customHsv[2] = dark ? 0.90f : 0.48f;
+            ACCENT2 = android.graphics.Color.HSVToColor(customHsv);
+        }
     }
 
     private String appVersionName() {
@@ -1031,6 +1081,86 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", false).apply();
         if (mThemePage != null) mThemePage.setVisibility(View.GONE);
         selectPage(3);
+    }
+
+    private void saveThemeColor(int value) {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                .putInt("theme_color", value).remove("custom_accent_color").apply();
+        recreate();
+    }
+
+    private void showCustomAccentPicker() {
+        float[] hsv = new float[3];
+        int baseColor = mCustomAccentColor != 0 ? mCustomAccentColor : themeSwatchColor(mThemeColor);
+        android.graphics.Color.colorToHSV(baseColor, hsv);
+
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), dp(4));
+        TextView preview = uiText("#" + String.format(java.util.Locale.ROOT, "%06X", baseColor & 0xFFFFFF),
+                14, 0xFF273B5B, true);
+        preview.setGravity(Gravity.CENTER);
+        preview.setBackground(round(baseColor, 18));
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, dp(48));
+        previewLp.bottomMargin = dp(10);
+        form.addView(preview, previewLp);
+
+        android.widget.SeekBar hue = new android.widget.SeekBar(this);
+        hue.setMax(359);
+        hue.setProgress(Math.max(0, Math.min(359, Math.round(hsv[0]))));
+        android.widget.SeekBar saturation = new android.widget.SeekBar(this);
+        saturation.setMax(100);
+        saturation.setProgress(Math.max(0, Math.min(100,
+                Math.round((hsv[1] - 0.20f) / 0.65f * 100f))));
+        android.widget.SeekBar brightness = new android.widget.SeekBar(this);
+        brightness.setMax(100);
+        brightness.setProgress(Math.max(0, Math.min(100,
+                Math.round((hsv[2] - 0.85f) / 0.15f * 100f))));
+
+        form.addView(uiText("色相", 12, TXT_DIM, false));
+        form.addView(hue, new LinearLayout.LayoutParams(-1, dp(38)));
+        form.addView(uiText("饱和度", 12, TXT_DIM, false));
+        form.addView(saturation, new LinearLayout.LayoutParams(-1, dp(38)));
+        form.addView(uiText("亮度", 12, TXT_DIM, false));
+        form.addView(brightness, new LinearLayout.LayoutParams(-1, dp(38)));
+
+        final int[] selectedColor = {baseColor};
+        Runnable refreshPreview = () -> {
+            float saturationValue = 0.20f + saturation.getProgress() / 100f * 0.65f;
+            float brightnessValue = 0.85f + brightness.getProgress() / 100f * 0.15f;
+            selectedColor[0] = android.graphics.Color.HSVToColor(
+                    new float[]{hue.getProgress(), saturationValue, brightnessValue});
+            preview.setBackground(round(selectedColor[0], 18));
+            preview.setText("#" + String.format(java.util.Locale.ROOT, "%06X",
+                    selectedColor[0] & 0xFFFFFF));
+        };
+        android.widget.SeekBar.OnSeekBarChangeListener listener =
+                new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar seekBar,
+                    int progress, boolean fromUser) { refreshPreview.run(); }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+        };
+        hue.setOnSeekBarChangeListener(listener);
+        saturation.setOnSeekBarChangeListener(listener);
+        brightness.setOnSeekBarChangeListener(listener);
+        refreshPreview.run();
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("自定义强调色")
+                .setView(form)
+                .setPositiveButton("应用", (dialog, which) -> {
+                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                            .putInt("custom_accent_color", selectedColor[0]).apply();
+                    recreate();
+                })
+                .setNeutralButton("恢复预设", (dialog, which) -> {
+                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                            .remove("custom_accent_color").apply();
+                    recreate();
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void saveThemeInt(String key, int value) {
@@ -1061,7 +1191,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = uiText("‹", 34, TXT, false);
+        TextView back = uiText("‹", 34 * mIconScale, TXT, false);
         back.setGravity(Gravity.CENTER);
         back.setBackground(round(CARD, 24));
         top.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -1111,7 +1241,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         swatches.setGravity(Gravity.CENTER_VERTICAL);
         for (int i = 0; i < 4; i++) {
             View dot = new View(this);
-            dot.setBackground(round(themeSwatchColor(i), 20));
+            dot.setBackground(round(i == mThemeColor ? ACCENT : themeSwatchColor(i), 20));
             LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(18), dp(18));
             dotLp.rightMargin = dp(7);
             swatches.addView(dot, dotLp);
@@ -1128,7 +1258,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         previewLp.topMargin = dp(16);
         content.addView(preview, previewLp);
 
-        String[] names = {"颜色", "背景", "图标文字", "首页卡片", "顶部栏", "底栏导航", "交互手势", "界面细节", "主题包"};
+        String[] names = {"颜色", "背景", "文字与图标", "首页卡片", "顶部栏", "底栏导航", "交互反馈", "界面细节", "主题包"};
         String[] glyphs = {"◉", "▧", "Aa", "⌂", "▤", "▬", "↔", "▣", "◌"};
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
@@ -1145,7 +1275,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 tile.setGravity(Gravity.CENTER);
                 tile.setPadding(dp(3), dp(8), dp(3), dp(8));
                 tile.setBackground(round(index == mThemeCategory ? ACCENT : CARD2, 17));
-                TextView glyph = uiText(glyphs[index], 21, index == mThemeCategory ? 0xFF273B5B : TXT, true);
+                TextView glyph = uiText(glyphs[index], 21 * mIconScale, index == mThemeCategory ? 0xFF273B5B : TXT, true);
                 glyph.setGravity(Gravity.CENTER);
                 TextView caption = uiText(names[index], 11, index == mThemeCategory ? 0xFF273B5B : TXT, false);
                 caption.setGravity(Gravity.CENTER);
@@ -1179,7 +1309,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         if (mThemeCategoryTiles == null || mThemeContentHost == null) return;
         mThemeCategory = Math.max(0, Math.min(8, index));
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt("theme_category", mThemeCategory).apply();
-        String[] names = {"颜色", "背景", "图标文字", "首页卡片", "顶部栏", "底栏导航", "交互手势", "界面细节", "主题包"};
+        String[] names = {"颜色", "背景", "文字与图标", "首页卡片", "顶部栏", "底栏导航", "交互反馈", "界面细节", "主题包"};
         String[] glyphs = {"◉", "▧", "Aa", "⌂", "▤", "▬", "↔", "▣", "◌"};
         for (int i = 0; i < mThemeCategoryTiles.length; i++) {
             boolean selected = i == mThemeCategory;
@@ -1205,11 +1335,17 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                         index -> saveThemeInt("theme_mode", index));
                 addThemeChoiceGroup(panel, "主题色",
                         new String[]{"冰蓝", "暖杏", "玫瑰", "薰衣草"}, mThemeColor,
-                        index -> saveThemeInt("theme_color", index));
+                        index -> saveThemeColor(index));
                 addThemeChoiceGroup(panel, "色彩风格",
                         new String[]{"TonalSpot", "Neutral", "Vibrant", "Expressive"}, mPaletteStyle,
                         index -> saveThemeInt("palette_style", index));
                 panel.addView(uiText("色彩标准 · SPEC_2025", 12, TXT_DIM, false));
+                panel.addView(uiText("自定义强调色会覆盖预设主题色；选择预设色可恢复。", 12, TXT_DIM, false));
+                Button customAccent = smallBtn("调整自定义强调色");
+                LinearLayout.LayoutParams customAccentLp = new LinearLayout.LayoutParams(-1, dp(46));
+                customAccentLp.topMargin = dp(10);
+                customAccent.setOnClickListener(v -> showCustomAccentPicker());
+                panel.addView(customAccent, customAccentLp);
                 break;
             case 1:
                 addThemeChoiceGroup(panel, "背景样式",
@@ -1222,6 +1358,10 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                         new String[]{"紧凑", "标准", "宽松"}, mTextSizeChoice,
                         index -> saveThemeInt("text_size", index));
                 panel.addView(uiText("调整文字比例，改变应用内主要文字的显示大小。", 12, TXT_DIM, false));
+                addThemeChoiceGroup(panel, "图标大小",
+                        new String[]{"紧凑", "标准", "宽松"}, mIconSizeChoice,
+                        index -> saveThemeInt("icon_size", index));
+                panel.addView(uiText("调整导航、页面和菜单图标的大小。", 12, TXT_DIM, false));
                 break;
             case 3:
                 addThemeChoiceGroup(panel, "卡片圆角",
@@ -1261,6 +1401,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                             .remove("background_style").remove("text_size").remove("card_shape")
                             .remove("card_spacing").remove("floating_navigation").remove("show_all_nav_labels")
                             .remove("compact_top_bar").remove("haptics").remove("high_contrast")
+                            .remove("icon_size").remove("custom_accent_color")
                             .putBoolean("theme_open", true).apply();
                     recreate();
                 });
@@ -1294,6 +1435,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             final int index = i;
             TextView option = uiText(options[i], options.length > 3 ? 10 : 11,
                     i == selected ? 0xFF273B5B : TXT, i == selected);
+            option.setSelected(i == selected);
+            option.setContentDescription(tr(options[i]));
             option.setGravity(Gravity.CENTER);
             option.setPadding(dp(3), dp(8), dp(3), dp(8));
             option.setBackground(round(i == selected ? ACCENT : CARD2, 15));
