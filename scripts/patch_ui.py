@@ -215,87 +215,58 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout wirelessIntro = card();
         wirelessIntro.addView(label("通过无线调试启动"));
-        TextView wirelessDesc = uiText("按照以下步骤完成配对。配对成功后，系统会保存无线调试授权。", 12, TXT_DIM, false);
-        wirelessDesc.setPadding(0, dp(5), 0, dp(10));
-        wirelessDesc.setLineSpacing(dp(2), 1f);
+        TextView wirelessDesc = uiText("通过无线调试启动适用于 Android 11 或以上版本。此方式无需连接电脑。由于系统限制，每次重新启动后都需要再次进行启动步骤。", 12, TXT_DIM, false);
+        wirelessDesc.setPadding(0, dp(6), 0, dp(12));
+        wirelessDesc.setLineSpacing(dp(3), 1f);
         wirelessIntro.addView(wirelessDesc);
-        String[] wirelessSteps = {
-                "在开发者选项中开启无线调试",
-                "选择“使用配对码配对设备”",
-                "输入配对端口和六位配对码"
-        };
-        for (int i = 0; i < wirelessSteps.length; i++) {
-            LinearLayout instruction = new LinearLayout(this);
-            instruction.setGravity(Gravity.CENTER_VERTICAL);
-            instruction.setPadding(0, dp(6), 0, dp(6));
-            TextView number = uiText(String.valueOf(i + 1), 13, 0xFF263B5A, true);
-            number.setGravity(Gravity.CENTER);
-            number.setBackground(round(ACCENT, 18));
-            instruction.addView(number, new LinearLayout.LayoutParams(dp(28), dp(28)));
-            TextView instructionText = uiText(wirelessSteps[i], 13, TXT, false);
-            LinearLayout.LayoutParams instructionTextLp = new LinearLayout.LayoutParams(0, -2, 1f);
-            instructionTextLp.leftMargin = dp(12);
-            instruction.addView(instructionText, instructionTextLp);
-            wirelessIntro.addView(instruction);
-        }
         modulePage.addView(wirelessIntro, cardLp());
 
+        LinearLayout enableCard = card();
+        enableCard.addView(label("启用无线调试"));
+        TextView enableDesc = uiText("在网络上搜索如何为您的机型启用“开发者选项”\n\n启用“开发者选项”和“USB 调试”\n\n进入“无线调试”\n\n启用“无线调试”", 13, TXT, false);
+        enableDesc.setPadding(0, dp(8), 0, dp(12));
+        enableDesc.setLineSpacing(dp(4), 1f);
+        enableCard.addView(enableDesc);
+        Button openDeveloper = smallBtn("打开开发者选项");
+        openDeveloper.setOnClickListener(v -> {
+            try { startActivity(new android.content.Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")); }
+            catch (Throwable t) { try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS)); } catch (Throwable ignored) { toast("无法打开系统设置"); } }
+        });
+        enableCard.addView(openDeveloper, new LinearLayout.LayoutParams(-1, dp(46)));
+        modulePage.addView(enableCard, cardLp());
+
         LinearLayout pairing = card();
-        pairing.addView(label("设备配对"));
-        TextView pairDesc = uiText("在系统弹出的配对窗口中查看端口和配对码；也可以从系统通知自动读取。", 12, TXT_DIM, false);
-        pairDesc.setPadding(0, dp(5), 0, dp(8));
-        pairDesc.setLineSpacing(dp(2), 1f);
+        pairing.addView(label("配对（仅需一次）"));
+        TextView pairDesc = uiText("在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。系统配对通知出现后，本应用会自动读取配对码并完成配对。", 13, TXT, false);
+        pairDesc.setPadding(0, dp(7), 0, dp(12));
+        pairDesc.setLineSpacing(dp(4), 1f);
         pairing.addView(pairDesc);
-
-        String[] stepNames = {"ADB 环境", "配对状态"};
-        mStepViews = new TextView[2];
-        mStepDots = new TextView[2];
-        for (int i = 0; i < stepNames.length; i++) {
-            LinearLayout stepRow = new LinearLayout(this);
-            stepRow.setGravity(Gravity.CENTER_VERTICAL);
-            stepRow.setPadding(0, dp(7), 0, dp(7));
-            TextView dot = uiText("○", 17, TXT_DIM, true);
-            dot.setGravity(Gravity.CENTER);
-            stepRow.addView(dot, new LinearLayout.LayoutParams(dp(28), -2));
-            TextView stepName = uiText(stepNames[i], 13, TXT, false);
-            stepRow.addView(stepName, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView stepValue = uiText("待检测", 11, TXT_DIM, false);
-            stepRow.addView(stepValue);
-            pairing.addView(stepRow);
-            mStepDots[i] = dot;
-            mStepViews[i] = stepValue;
-        }
-
-        mPairPort = new EditText(this);
-        mPairPort.setHint("配对端口");
-        mPairPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        mPairCode = new EditText(this);
-        mPairCode.setHint("6 位配对码");
-        mPairCode.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
-                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        EditText[] pairFields = {mPairPort, mPairCode};
-        for (EditText field : pairFields) {
-            field.setTextSize(14);
-            field.setSingleLine(true);
-            field.setTextColor(TXT);
-            field.setHintTextColor(TXT_DIM);
-            field.setPadding(dp(14), dp(12), dp(14), dp(12));
-            field.setBackground(round(0xFF171A1F, 14));
-            LinearLayout.LayoutParams fieldLp = new LinearLayout.LayoutParams(-1, dp(50));
-            fieldLp.topMargin = dp(8);
-            pairing.addView(field, fieldLp);
-        }
-        Button grab = smallBtn("读取系统配对通知");
-        grab.setOnClickListener(v -> grabPair());
-        LinearLayout.LayoutParams grabLp = new LinearLayout.LayoutParams(-1, dp(44));
-        grabLp.topMargin = dp(12);
-        pairing.addView(grab, grabLp);
-        Button pairButton = smallBtn("打开无线调试设置");
+        Button pairButton = smallBtn("开始配对");
         pairButton.setOnClickListener(v -> startPairFlow());
-        LinearLayout.LayoutParams pairButtonLp = new LinearLayout.LayoutParams(-1, dp(48));
-        pairButtonLp.topMargin = dp(8);
-        pairing.addView(pairButton, pairButtonLp);
+        pairing.addView(pairButton, new LinearLayout.LayoutParams(-1, dp(48)));
+        TextView pairStatus = uiText("首次使用请先授予本应用通知读取权限。", 11, TXT_DIM, false);
+        pairStatus.setPadding(0, dp(9), 0, 0);
+        pairing.addView(pairStatus);
+        Button notificationSettings = smallBtn("授予通知读取权限");
+        notificationSettings.setOnClickListener(v -> {
+            try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+            catch (Throwable t) { toast("无法打开通知读取设置"); }
+        });
+        LinearLayout.LayoutParams notificationLp = new LinearLayout.LayoutParams(-1, dp(44));
+        notificationLp.topMargin = dp(8);
+        pairing.addView(notificationSettings, notificationLp);
         modulePage.addView(pairing, cardLp());
+
+        LinearLayout launchCard = card();
+        launchCard.addView(label("启动临时 Root"));
+        TextView launchDesc = uiText("完成配对后，返回终端页面并点按“开始提权”。每次设备重新启动后，都需要重新执行无线调试启动步骤。", 12, TXT_DIM, false);
+        launchDesc.setPadding(0, dp(6), 0, dp(12));
+        launchDesc.setLineSpacing(dp(3), 1f);
+        launchCard.addView(launchDesc);
+        Button launchButton = smallBtn("前往终端");
+        launchButton.setOnClickListener(v -> selectPage(1));
+        launchCard.addView(launchButton, new LinearLayout.LayoutParams(-1, dp(48)));
+        modulePage.addView(launchCard, cardLp());
 
         // Keep an in-memory log buffer for diagnostic copy actions without a
         // separate tools/log panel on the wireless-debugging page.
@@ -1189,11 +1160,16 @@ helpers = r'''    private interface ThemeSelectionListener { void onSelect(int i
 '''
 s = s[:start] + new_method + helpers + s[end:]
 
-# Keep the pairing screen limited to the pairing port and six-digit code.
+# Use a Shizuku-style guided wireless debugging flow without manual code entry.
 pair_method_old = """    private void doPair() {
-        final String port = mPairPort.getText().toString().trim();
-        final String code = mPairCode.getText().toString().trim();
-        if (port.isEmpty() || code.isEmpty()) { say("请填配对端口和 6 位码"); return; }
+        final String port = PairCodeListener.lastPort == null ? "" : PairCodeListener.lastPort.trim();
+        final String code = PairCodeListener.lastCode == null ? "" : PairCodeListener.lastCode.trim();
+        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
+            say("系统配对通知中未检测到有效端口，请重新点按“使用配对码配对设备”"); return;
+        }
+        if (!code.matches("[0-9]{6}")) {
+            say("系统配对通知中未检测到六位配对码，请检查通知读取权限"); return;
+        }
         mPairSucceeded = false;
         say("— 无线配对 —");
         new Thread(() -> {
@@ -1388,6 +1364,17 @@ if listener_path.is_file():
     s = s.replace(pair_start_old, pair_start_new, 1)
 else:
     raise SystemExit("PairCodeListener.java not found after source extraction")
+
+# Remove the legacy manual port/code inputs from the pairing resume path.
+resume_old = """        if (code != null) mPairCode.setText(code);
+        if (port != null) mPairPort.setText(port);
+        say("自动抓取: 端口=" + port + " 配对码已隐藏");
+        doPair();"""
+resume_new = """        say("已从系统配对通知读取配对信息，正在自动配对");
+        doPair();"""
+if s.count(resume_old) != 1:
+    raise SystemExit("Could not locate legacy resume pairing inputs")
+s = s.replace(resume_old, resume_new, 1)
 
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
