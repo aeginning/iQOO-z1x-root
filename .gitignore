@@ -1,0 +1,23 @@
+# Build outputs
+out/
+gen/
+.build-deps/
+
+# Local Android / Java files
+local.properties
+*.iml
+.gradle/
+.idea/
+*.class
+*.dex
+
+# Signing material — never commit private keys or credentials
+*.jks
+*.keystore
+*.p12
+*.pfx
+release.jks.base64
+
+# OS/editor files
+.DS_Store
+Thumbs.db
