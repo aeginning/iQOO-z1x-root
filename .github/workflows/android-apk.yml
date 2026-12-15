@@ -33,11 +33,6 @@ jobs:
           sdkmanager "platforms;android-30" "build-tools;35.0.0"
           yes | sdkmanager --licenses >/dev/null
       - name: Build APK
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x ./build.sh
           ./build.sh
