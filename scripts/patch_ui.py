@@ -1376,45 +1376,11 @@ pair_method_old = """    private void doPair() {
         }, "pair").start();
     }"""
 pair_method_new = """    private void doPair() {
-        final String port = PairCodeListener.lastPort == null ? "" : PairCodeListener.lastPort.trim();
-        final String code = PairCodeListener.lastCode == null ? "" : PairCodeListener.lastCode.trim();
-        if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
-            say("系统配对通知中未检测到有效端口，请重新打开配对码弹窗"); return;
-        }
-        if (!code.matches("[0-9]{6}")) {
-            say("系统配对通知中未检测到六位配对码，请检查通知读取权限"); return;
-        }
-        say("— 无线调试配对 —");
-        new Thread(() -> {
-            if (!ensureLocalAdb()) { say("ADB 客户端未能启动"); return; }
-            step(0, true, "ADB 客户端已就绪");
-            String pairedOut = adbExec("pair", "127.0.0.1:" + port, code);
-            boolean paired = pairedOut.contains("Successfully paired") || pairedOut.contains("已成功配对");
-            step(1, paired, paired ? "配对成功" : "配对失败");
-            if (!paired) { say("配对失败：" + pairedOut); return; }
-            String services = adbExec("mdns", "services");
-            java.util.regex.Matcher endpointMatch = java.util.regex.Pattern.compile("(?m)^.*_adb-tls-connect[.]_tcp[ ]+.*?(([0-9]{1,3}[.]){3}[0-9]{1,3}:[0-9]{1,5})[ ]*$").matcher(services);
-            if (!endpointMatch.find()) {
-                mAdbShellReady = false;
-                mAdbEndpoint = "";
-                say("配对成功，但未发现无线调试连接服务；这不代表 Shell 通道已建立");
-                mUI.post(this::refreshExecutionSchemePicker);
-                return;
-            }
-            mAdbEndpoint = endpointMatch.group(1);
-            String connectOut = adbExec("connect", mAdbEndpoint);
-            String lower = connectOut.toLowerCase(java.util.Locale.ROOT);
-            boolean connected = lower.contains("connected") || lower.contains("already");
-            step(2, connected, connected ? "ADB 已连接" : "连接失败");
-            if (!connected) { mAdbShellReady = false; say("ADB connect 失败：" + connectOut); return; }
-            String identity = adbExec("-s", mAdbEndpoint, "shell", "id");
-            mAdbShellReady = identity.contains("uid=2000");
-            step(3, mAdbShellReady, mAdbShellReady ? "Shell 验证通过" : "Shell 验证失败");
-            step(4, mAdbShellReady, mAdbShellReady ? "无线调试可用" : "无线调试不可用");
-            mUI.post(this::refreshExecutionSchemePicker);
-            say(mAdbShellReady ? "无线调试 Shell 已就绪，可在临时 Root 卡片中选择该方案"
-                    : "配对完成，但未验证到可用的 ADB Shell");
-        }, "pair").start();
+        startPairFlow();
+    }
+
+    private void grabPair() {
+        startPairFlow();
     }"""
 
 
