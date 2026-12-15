@@ -18,6 +18,21 @@ replacement = r"""
     private static final String PAIR_CHANNEL_ID = "wireless_pair_code";
 
     private void startPairFlow() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("选择配对方式")
+                .setMessage("Shizuku 与 Root 是两套独立方案，请选择本次使用的通道。")
+                .setPositiveButton("Shizuku 方案", (d, w) -> {
+                    getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().putString("pair_mode", "shizuku").apply();
+                    beginPairFlow();
+                })
+                .setNegativeButton("Root 方案", (d, w) -> {
+                    getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().putString("pair_mode", "root").apply();
+                    beginPairFlow();
+                })
+                .setNeutralButton("取消", null).show();
+    }
+
+    private void beginPairFlow() {
         // Clear any code left by an earlier pairing attempt before showing a fresh input.
         getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit().remove(PAIR_CODE_KEY).apply();
         android.app.NotificationManager oldNm = (android.app.NotificationManager)
@@ -91,7 +106,7 @@ replacement = r"""
     }
 
     private String discoverMdnsEndpoint(String service) {
-        String output = shOut("/data/local/tmp/adb mdns services");
+        String output = runPairCommand("/data/local/tmp/adb mdns services");
         if (output == null) return null;
         for (String line : output.split("\\r?\\n")) {
             if (!line.contains(service)) continue;
@@ -126,11 +141,40 @@ replacement = r"""
         nm.notify(success ? 7108 : 7109, b.build());
     }
 
+    private String runPairCommand(String command) {
+        String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
+        if ("root".equals(mode)) return rootOut(command);
+        return shOut(command);
+    }
+
+    private String rootOut(String command) {
+        StringBuilder out = new StringBuilder();
+        try {
+            Process p = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) { out.append(line).append('\\n'); say(line); }
+            int rc = p.waitFor();
+            out.append("__ADB_EXIT_CODE__:").append(rc).append('\\n');
+        } catch (Throwable t) { out.append("Root shell 执行失败: ").append(t).append('\\n'); }
+        return out.toString();
+    }
+
     private String runAdbWithExitCode(String command) {
-        String marker = "\n__ADB_EXIT_CODE__:";
-        String output = shOut(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
-        if (output == null) return "ADB 无返回内容";
-        return output;
+        String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
+        if ("root".equals(mode)) {
+            File ext = extDir();
+            if (ext == null) return "无法访问应用文件目录";
+            File adb = new File(ext, "adb");
+            try { if (!adb.exists()) copyAsset("adb", adb); }
+            catch (Throwable t) { return "释放 ADB 文件失败: " + t; }
+            String setup = rootOut("cp " + shellQuote(adb.getAbsolutePath()) + " /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
+            if (!adbCommandSucceeded(setup)) return "Root 方案初始化 ADB 失败: " + setup;
+        } else if (!ensureAdb()) {
+            return "Shizuku 初始化失败。请启动 Shizuku，或选择 Root 方案。";
+        }
+        String output = runPairCommand(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
+        return output == null ? "ADB 无返回内容" : output;
     }
 
     private boolean adbCommandSucceeded(String output) {
@@ -143,12 +187,20 @@ replacement = r"""
 
     private void doPair(final String code) {
         new Thread(() -> {
-            if (!ensureAdb()) {
-                say("ADB 初始化失败，无法配对");
-                postPairResultNotification(false, "ADB 初始化失败。请先启动 Shizuku，再重试配对。");
+            String mode = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).getString("pair_mode", "shizuku");
+            if ("root".equals(mode)) {
+                File ext = extDir();
+                if (ext == null) { postPairResultNotification(false, "Root 方案无法访问应用文件目录"); return; }
+                File adb = new File(ext, "adb");
+                try { if (!adb.exists()) copyAsset("adb", adb); }
+                catch (Throwable t) { postPairResultNotification(false, "Root 方案释放 ADB 失败：" + t); return; }
+                String setup = rootOut("cp " + shellQuote(adb.getAbsolutePath()) + " /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
+                if (!adbCommandSucceeded(setup)) { postPairResultNotification(false, "Root 方案初始化失败，请确认已授予 Root 权限。\\n" + setup); return; }
+            } else if (!ensureAdb()) {
+                postPairResultNotification(false, "Shizuku 方案初始化失败。请启动 Shizuku，或重新开始并选择 Root 方案。");
                 return;
             }
-            String mdns = shOut("/data/local/tmp/adb mdns services");
+            String mdns = runPairCommand("/data/local/tmp/adb mdns services");
             say("无线调试 mDNS 服务列表：" + mdns);
             String pairing = findMdnsEndpoint(mdns, "_adb-tls-pairing._tcp");
             if (pairing == null) {
