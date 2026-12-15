@@ -1643,7 +1643,7 @@ if s.count("        addRootSwitchRow(appPermissions);") != 1:
 s = s.replace("        addRootSwitchRow(appPermissions);\n", "", 1)
 
 root_switch_match = re.search(
-    r"(?ms)^    private void addRootSwitchRow\(LinearLayout group\) \{.*?^    \}\n(?=    private GradientDrawable roundedCorners)",
+    r"(?ms)^    private void addRootSwitchRow\(LinearLayout group\) \{.*?^    \}\s*",
     s
 )
 if root_switch_match is None:
