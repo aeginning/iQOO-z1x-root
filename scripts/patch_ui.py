@@ -323,7 +323,6 @@ new_method = r'''    private View buildUi() {
         appInfo.setPadding(dp(16), dp(4), dp(16), dp(4));
         addSpecRow(appInfo, "应用版本", appVersionName());
         addSpecRow(appInfo, "系统版本", "Android " + android.os.Build.VERSION.RELEASE);
-        addSpecRow(appInfo, "应用性质", "独立工具，非 SukiSU Nova 官方管理器");
         settings.addView(appInfo, cardLp());
 
         LinearLayout diagnostics = new LinearLayout(this);
@@ -478,8 +477,6 @@ new_method = r'''    private View buildUi() {
             case "颜色、背景、卡片与导航外观": return "Colors, background, cards and navigation";
             case "设备提权与无线调试辅助": return "Device privilege and wireless debugging utility";
             case "应用版本": return "App version";
-            case "应用性质": return "App type";
-            case "独立工具，非 SukiSU Nova 官方管理器": return "Independent utility, not the official SukiSU Nova manager";
             case "上游项目": return "Upstream project";
             case "使用已填写信息进行配对": return "Pair using entered details";
             case "查看 SukiSU Nova 官方源码与项目说明": return "View the official SukiSU Nova source and project information";
