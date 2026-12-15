@@ -26,7 +26,7 @@ for old, new in palette.items():
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
-s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\\n        try {", 1)
+s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\n        try {", 1)
 
 field_old = "private TextView mLog, mStateLine, mChip;"
 field_new = """private TextView mLog, mStateLine, mChip, mRootState;
@@ -607,7 +607,7 @@ new_method = r'''    private View buildUi() {
     private TextView uiText(String value, float size, int color, boolean bold) {
         TextView text = new TextView(this);
         text.setText(tr(value));
-        text.setTextSize(size);
+        text.setTextSize(size * mTextScale);
         text.setTextColor(color);
         text.setGravity(Gravity.CENTER_VERTICAL);
         if (bold) text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
