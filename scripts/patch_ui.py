@@ -1412,7 +1412,9 @@ if listener_path.is_file():
     new_filter = """            String lower = all.toLowerCase(java.util.Locale.ROOT);
             boolean looksPairing = lower.contains("配对") || lower.contains("pair")
                     || lower.contains("wireless debugging") || lower.contains("无线调试");
-            if (!looksPairing || !(pkg.contains("settings") || pkg.equals("android"))) return;"""
+            if (!looksPairing || !(pkg.startsWith("com.android.") || pkg.equals("android"))) return;
+            lastCode = null;
+            lastPort = null;"""
     if listener.count(old_filter) != 1:
         raise SystemExit("Could not locate broad notification pairing filter")
     listener = listener.replace(old_filter, new_filter, 1)
