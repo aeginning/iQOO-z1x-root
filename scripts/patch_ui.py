@@ -134,7 +134,7 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
 notice_anchor = "    private View buildUi() {"
 if s.count(notice_anchor) != 1:
     raise SystemExit("Could not locate buildUi for risk notice method")
-s = s.replace(notice_anchor, elevation_method + notice_anchor, 1)
+s = s.replace(notice_anchor, notice_method + elevation_method + notice_anchor, 1)
 create_match = re.search(r"(?m)^(\s*)setContentView\([^;]+;\s*$", s)
 if create_match is None:
     raise SystemExit("Could not locate setContentView to display risk notice")
