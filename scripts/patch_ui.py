@@ -1413,9 +1413,7 @@ if listener_path.is_file():
     new_filter = """            String lower = all.toLowerCase(java.util.Locale.ROOT);
             boolean looksPairing = lower.contains("配对") || lower.contains("pair")
                     || lower.contains("wireless debugging") || lower.contains("无线调试");
-            if (!looksPairing || !(pkg.startsWith("com.android.") || pkg.equals("android"))) return;
-            lastCode = null;
-            lastPort = null;"""
+            if (!looksPairing || !(pkg.startsWith("com.android.") || pkg.equals("android"))) return;"""
     if listener.count(old_filter) != 1:
         raise SystemExit("Could not locate broad notification pairing filter")
     listener = listener.replace(old_filter, new_filter, 1)
@@ -1425,6 +1423,15 @@ if listener_path.is_file():
         1
     )
     listener_path.write_text(listener, encoding="utf-8")
+    pair_start_old = """    private void startPairFlow() {
+        mPairPending = true;"""
+    pair_start_new = """    private void startPairFlow() {
+        mPairPending = true;
+        PairCodeListener.lastCode = null;
+        PairCodeListener.lastPort = null;"""
+    if s.count(pair_start_old) != 1:
+        raise SystemExit("Could not locate startPairFlow to clear stale pairing data")
+    s = s.replace(pair_start_old, pair_start_new, 1)
 else:
     raise SystemExit("PairCodeListener.java not found after source extraction")
 
