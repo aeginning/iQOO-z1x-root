@@ -636,18 +636,25 @@ new_method = r'''    private View buildUi() {
         try { shizukuRunning = rikka.shizuku.Shizuku.pingBinder(); } catch (Throwable ignored) {}
         try { shizukuGranted = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED; } catch (Throwable ignored) {}
         boolean wirelessEnabled = mAdbShellReady;
+        String shizukuStatus = shizukuGranted
+                ? "Shizuku 已运行并获授权"
+                : (shizukuRunning ? "Shizuku 运行中 · 尚未授权" : "Shizuku 未运行");
+        int shizukuStatusColor = shizukuGranted ? 0xFF9BE6B0
+                : (shizukuRunning ? 0xFFFFC36B : 0xFFFF9A9A);
         if (mChip != null) {
-            mChip.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
-            mChip.setTextColor(shizukuRunning ? 0xFF9BE6B0 : 0xFFFF9A9A);
+            mChip.setText(shizukuStatus);
+            mChip.setTextColor(shizukuStatusColor);
         }
         if (mStateLine != null) {
-            mStateLine.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
-            mStateLine.setTextColor(shizukuRunning ? 0xFF245B3A : 0xFF8A3030);
+            mStateLine.setText(shizukuStatus);
+            mStateLine.setTextColor(shizukuGranted ? 0xFF245B3A
+                    : (shizukuRunning ? 0xFF76551F : 0xFF8A3030));
         }
         String permissionHint = shizukuGranted
-                ? "Shizuku Binder 与应用授权已就绪"
-                : (wirelessEnabled ? "无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
-                : "无线调试配对不等于 Shell 已连接；请完成连接验证");
+                ? "Shizuku 服务运行且应用授权已获得"
+                : (shizukuRunning ? "Shizuku 服务已运行，但应用尚未获得授权"
+                : (wirelessEnabled ? "Shizuku 未运行；无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
+                : "Shizuku 未运行；无线调试配对不等于 Shell 已连接"));
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mShizukuStatusValue != null) {
             mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
