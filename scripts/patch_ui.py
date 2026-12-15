@@ -23,7 +23,7 @@ for old, new in palette.items():
         raise SystemExit(f"Expected exactly one palette match, got {count}: {old}")
     s = s.replace(old, new, 1)
 
-on_create_old = "        super.onCreate(b);\\n        try {"
+on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\\n        try {", 1)
@@ -451,7 +451,7 @@ new_method = r'''    private View buildUi() {
     }
 
     private void addPageTitle(LinearLayout page, String title) {
-        TextView heading = uiText(title, 29, TXT, false);
+        TextView heading = uiText(title, mCompactTopBar ? 24 : 29, TXT, false);
         heading.setPadding(0, dp(12), 0, dp(8));
         page.addView(heading);
     }
@@ -749,15 +749,388 @@ new_method = r'''    private View buildUi() {
     }
 
 '''
-helpers = ""
+helpers = r'''    private interface ThemeSelectionListener { void onSelect(int index); }
+
+    private void loadAppearancePrefs() {
+        android.content.SharedPreferences p = getSharedPreferences("ui_preferences", MODE_PRIVATE);
+        mThemeMode = p.getInt("theme_mode", 0);
+        mThemeColor = p.getInt("theme_color", 0);
+        mPaletteStyle = p.getInt("palette_style", 0);
+        mBackgroundStyle = p.getInt("background_style", 0);
+        mTextSizeChoice = p.getInt("text_size", 1);
+        mCardShapeChoice = p.getInt("card_shape", 1);
+        mCardSpacingChoice = p.getInt("card_spacing", 1);
+        mFloatingNavigation = p.getBoolean("floating_navigation", true);
+        mShowAllNavLabels = p.getBoolean("show_all_nav_labels", false);
+        mCompactTopBar = p.getBoolean("compact_top_bar", false);
+        mHaptics = p.getBoolean("haptics", true);
+        mHighContrast = p.getBoolean("high_contrast", false);
+        mThemeCategory = p.getInt("theme_category", 0);
+        mTextScale = mTextSizeChoice == 0 ? 0.92f : (mTextSizeChoice == 2 ? 1.10f : 1.0f);
+        mCardRadius = mCardShapeChoice == 0 ? 16f : (mCardShapeChoice == 2 ? 30f : 24f);
+        mCardSpacing = mCardSpacingChoice == 0 ? 10f : (mCardSpacingChoice == 2 ? 19f : 14f);
+        applyThemeColors();
+    }
+
+    private void applyThemeColors() {
+        boolean systemDark = (getResources().getConfiguration().uiMode &
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean dark = mThemeMode == 2 || mThemeMode == 3 || (mThemeMode == 0 && systemDark);
+        boolean amoled = mThemeMode == 3;
+        int[] pale = {0xFFBECDF4, 0xFFF4C9AA, 0xFFF3B9CD, 0xFFE0C5F2};
+        int[] strong = {0xFF405C91, 0xFF875033, 0xFF963B61, 0xFF70508F};
+        int[] darkPale = {0xFFD0DCFF, 0xFFFFD5B8, 0xFFFFC8D9, 0xFFEBD2FF};
+        int accentIndex = Math.max(0, Math.min(3, mThemeColor));
+        if (mPaletteStyle == 1) {
+            ACCENT = dark ? 0xFFD5D7DE : 0xFFD9DCE4;
+            ACCENT2 = dark ? 0xFFE5E7ED : 0xFF515663;
+        } else if (mPaletteStyle == 2) {
+            ACCENT = dark ? darkPale[accentIndex] : pale[accentIndex];
+            ACCENT2 = strong[accentIndex];
+        } else {
+            ACCENT = dark ? darkPale[accentIndex] : pale[accentIndex];
+            ACCENT2 = dark ? pale[accentIndex] : strong[accentIndex];
+        }
+
+        if (dark) {
+            BG = amoled ? 0xFF000000 : (mBackgroundStyle == 1 ? 0xFF1D2028 : 0xFF171A1F);
+            CARD = mBackgroundStyle == 2 ? 0xFF20242C : (mBackgroundStyle == 1 ? 0xFF303541 : 0xFF292C35);
+            CARD2 = mBackgroundStyle == 2 ? 0xFF303845 : (mBackgroundStyle == 1 ? 0xFF3A4353 : 0xFF343B4B);
+            TXT = 0xFFE7E9EF;
+            TXT_DIM = mHighContrast ? 0xFFD6DAE4 : 0xFFB4B9C5;
+        } else {
+            BG = mBackgroundStyle == 1 ? 0xFFFAF8FC : 0xFFF2F3F8;
+            CARD = mBackgroundStyle == 2 ? 0xFFFFFFFF : (mBackgroundStyle == 1 ? 0xFFF0EEF5 : 0xFFFFFFFF);
+            CARD2 = mBackgroundStyle == 2 ? 0xFFE0E4ED : 0xFFE6E9F1;
+            TXT = 0xFF1B1D24;
+            TXT_DIM = mHighContrast ? 0xFF454A57 : 0xFF626775;
+        }
+    }
+
+    private String appVersionName() {
+        try {
+            android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "未知" : info.versionName;
+        } catch (Throwable ignored) {
+            return "未知";
+        }
+    }
+
+    private void openThemePage() {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", true).apply();
+        if (mPages != null) for (View page : mPages) page.setVisibility(View.GONE);
+        if (mNavigation != null) mNavigation.setVisibility(View.GONE);
+        if (mThemePage != null) mThemePage.setVisibility(View.VISIBLE);
+    }
+
+    private void closeThemePage() {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", false).apply();
+        if (mThemePage != null) mThemePage.setVisibility(View.GONE);
+        selectPage(3);
+    }
+
+    private void saveThemeInt(String key, int value) {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt(key, value).apply();
+        recreate();
+    }
+
+    private void saveThemeBoolean(String key, boolean value) {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean(key, value).apply();
+        recreate();
+    }
+
+    private int themeSwatchColor(int index) {
+        int[] colors = {0xFFBECDF4, 0xFFF4C9AA, 0xFFF3B9CD, 0xFFE0C5F2};
+        return colors[Math.max(0, Math.min(3, index))];
+    }
+
+    private View createThemePage() {
+        FrameLayout page = new FrameLayout(this);
+        page.setBackgroundColor(BG);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(12), dp(16), dp(28));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = uiText("‹", 34, TXT, false);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(round(CARD, 24));
+        top.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        back.setOnClickListener(v -> closeThemePage());
+        TextView title = uiText("主题设置", 26, TXT, false);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleLp.leftMargin = dp(14);
+        top.addView(title, titleLp);
+        content.addView(top);
+
+        LinearLayout preview = new LinearLayout(this);
+        preview.setGravity(Gravity.CENTER_VERTICAL);
+        preview.setPadding(dp(14), dp(14), dp(14), dp(14));
+        preview.setBackground(round(CARD, 26));
+        LinearLayout phone = new LinearLayout(this);
+        phone.setOrientation(LinearLayout.VERTICAL);
+        phone.setPadding(dp(7), dp(8), dp(7), dp(8));
+        phone.setBackground(round(0xFF101318, 18));
+        TextView miniTitle = uiText("Root Tool", 8, 0xFFE6EAF3, true);
+        phone.addView(miniTitle);
+        TextView miniHero = uiText("Ready", 10, 0xFF263B5A, true);
+        miniHero.setGravity(Gravity.CENTER);
+        miniHero.setBackground(round(ACCENT, 9));
+        LinearLayout.LayoutParams miniHeroLp = new LinearLayout.LayoutParams(-1, dp(42));
+        miniHeroLp.topMargin = dp(6);
+        phone.addView(miniHero, miniHeroLp);
+        LinearLayout miniRows = new LinearLayout(this);
+        miniRows.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < 3; i++) {
+            View miniRow = new View(this);
+            miniRow.setBackground(round(CARD2, 5));
+            LinearLayout.LayoutParams miniRowLp = new LinearLayout.LayoutParams(-1, dp(12));
+            miniRowLp.topMargin = dp(5);
+            miniRows.addView(miniRow, miniRowLp);
+        }
+        phone.addView(miniRows);
+        preview.addView(phone, new LinearLayout.LayoutParams(dp(92), dp(146)));
+
+        LinearLayout previewText = new LinearLayout(this);
+        previewText.setOrientation(LinearLayout.VERTICAL);
+        previewText.setPadding(dp(15), 0, 0, 0);
+        previewText.addView(uiText("预览 · Material 3 Expressive", 15, TXT, true));
+        previewText.addView(uiText((mThemeMode == 0 ? "跟随系统" : mThemeMode == 1 ? "浅色" : mThemeMode == 2 ? "深色" : "纯黑") +
+                " · " + new String[]{"TonalSpot", "Neutral", "Vibrant", "Expressive"}[Math.max(0, Math.min(3, mPaletteStyle))],
+                12, TXT_DIM, false));
+        LinearLayout swatches = new LinearLayout(this);
+        swatches.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < 4; i++) {
+            View dot = new View(this);
+            dot.setBackground(round(themeSwatchColor(i), 20));
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+            dotLp.rightMargin = dp(7);
+            swatches.addView(dot, dotLp);
+        }
+        LinearLayout.LayoutParams swatchLp = new LinearLayout.LayoutParams(-1, dp(28));
+        swatchLp.topMargin = dp(5);
+        previewText.addView(swatches, swatchLp);
+        TextView note = uiText("预览设置会应用到当前工具界面。", 11, TXT_DIM, false);
+        note.setPadding(0, dp(5), 0, 0);
+        note.setLineSpacing(dp(2), 1f);
+        previewText.addView(note);
+        preview.addView(previewText, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, -2);
+        previewLp.topMargin = dp(16);
+        content.addView(preview, previewLp);
+
+        String[] names = {"颜色", "背景", "图标文字", "首页卡片", "顶部栏", "底栏导航", "交互手势", "界面细节", "主题包"};
+        String[] glyphs = {"◉", "▧", "Aa", "⌂", "▤", "▬", "↔", "▣", "◌"};
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(dp(8), dp(8), dp(8), dp(8));
+        grid.setBackground(round(CARD, 24));
+        mThemeCategoryTiles = new LinearLayout[9];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int col = 0; col < 3; col++) {
+                final int index = rowIndex * 3 + col;
+                LinearLayout tile = new LinearLayout(this);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setGravity(Gravity.CENTER);
+                tile.setPadding(dp(3), dp(8), dp(3), dp(8));
+                tile.setBackground(round(index == mThemeCategory ? ACCENT : CARD2, 17));
+                TextView glyph = uiText(glyphs[index], 21, index == mThemeCategory ? 0xFF273B5B : TXT, true);
+                glyph.setGravity(Gravity.CENTER);
+                TextView caption = uiText(names[index], 11, index == mThemeCategory ? 0xFF273B5B : TXT, false);
+                caption.setGravity(Gravity.CENTER);
+                tile.addView(glyph);
+                tile.addView(caption);
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, dp(76), 1f);
+                tileLp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(tile, tileLp);
+                mThemeCategoryTiles[index] = tile;
+                tile.setOnClickListener(v -> selectThemeCategory(index));
+            }
+            grid.addView(row);
+        }
+        LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(-1, -2);
+        gridLp.topMargin = dp(12);
+        content.addView(grid, gridLp);
+
+        mThemeContentHost = new LinearLayout(this);
+        mThemeContentHost.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams detailLp = new LinearLayout.LayoutParams(-1, -2);
+        detailLp.topMargin = dp(12);
+        content.addView(mThemeContentHost, detailLp);
+
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        page.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        selectThemeCategory(getSharedPreferences("ui_preferences", MODE_PRIVATE).getInt("theme_category", 0));
+        return page;
+    }
+
+    private void selectThemeCategory(int index) {
+        if (mThemeCategoryTiles == null || mThemeContentHost == null) return;
+        mThemeCategory = Math.max(0, Math.min(8, index));
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt("theme_category", mThemeCategory).apply();
+        String[] names = {"颜色", "背景", "图标文字", "首页卡片", "顶部栏", "底栏导航", "交互手势", "界面细节", "主题包"};
+        String[] glyphs = {"◉", "▧", "Aa", "⌂", "▤", "▬", "↔", "▣", "◌"};
+        for (int i = 0; i < mThemeCategoryTiles.length; i++) {
+            boolean selected = i == mThemeCategory;
+            mThemeCategoryTiles[i].setBackground(round(selected ? ACCENT : CARD2, 17));
+            TextView icon = (TextView) mThemeCategoryTiles[i].getChildAt(0);
+            TextView text = (TextView) mThemeCategoryTiles[i].getChildAt(1);
+            icon.setText(glyphs[i]);
+            icon.setTextColor(selected ? 0xFF273B5B : TXT);
+            text.setText(tr(names[i]));
+            text.setTextColor(selected ? 0xFF273B5B : TXT);
+        }
+        mThemeContentHost.removeAllViews();
+        mThemeContentHost.addView(createThemeCategoryContent(mThemeCategory),
+                new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private View createThemeCategoryContent(int category) {
+        LinearLayout panel = card();
+        switch (category) {
+            case 0:
+                addThemeChoiceGroup(panel, "颜色模式",
+                        new String[]{"跟随系统", "浅色", "深色", "纯黑"}, mThemeMode,
+                        index -> saveThemeInt("theme_mode", index));
+                addThemeChoiceGroup(panel, "主题色",
+                        new String[]{"冰蓝", "暖杏", "玫瑰", "薰衣草"}, mThemeColor,
+                        index -> saveThemeInt("theme_color", index));
+                addThemeChoiceGroup(panel, "色彩风格",
+                        new String[]{"TonalSpot", "Neutral", "Vibrant", "Expressive"}, mPaletteStyle,
+                        index -> saveThemeInt("palette_style", index));
+                panel.addView(uiText("色彩标准 · SPEC_2025", 12, TXT_DIM, false));
+                break;
+            case 1:
+                addThemeChoiceGroup(panel, "背景样式",
+                        new String[]{"标准", "柔和", "高对比"}, mBackgroundStyle,
+                        index -> saveThemeInt("background_style", index));
+                panel.addView(uiText("背景选项只调整本工具的界面底色，不会修改系统壁纸。", 12, TXT_DIM, false));
+                break;
+            case 2:
+                addThemeChoiceGroup(panel, "字体大小",
+                        new String[]{"紧凑", "标准", "宽松"}, mTextSizeChoice,
+                        index -> saveThemeInt("text_size", index));
+                panel.addView(uiText("调整文字比例，改变应用内主要文字的显示大小。", 12, TXT_DIM, false));
+                break;
+            case 3:
+                addThemeChoiceGroup(panel, "卡片圆角",
+                        new String[]{"紧凑", "标准", "圆润"}, mCardShapeChoice,
+                        index -> saveThemeInt("card_shape", index));
+                addThemeChoiceGroup(panel, "卡片间距",
+                        new String[]{"紧凑", "标准", "宽松"}, mCardSpacingChoice,
+                        index -> saveThemeInt("card_spacing", index));
+                panel.addView(uiText("控制首页及列表卡片的圆角与分组间距。", 12, TXT_DIM, false));
+                break;
+            case 4:
+                addThemeChoiceGroup(panel, "顶部标题",
+                        new String[]{"标准", "紧凑"}, mCompactTopBar ? 1 : 0,
+                        index -> saveThemeBoolean("compact_top_bar", index == 1));
+                panel.addView(uiText("选择页面标题的显示密度。", 12, TXT_DIM, false));
+                break;
+            case 5:
+                addThemeChoiceGroup(panel, "导航样式",
+                        new String[]{"悬浮", "贴底"}, mFloatingNavigation ? 0 : 1,
+                        index -> saveThemeBoolean("floating_navigation", index == 0));
+                addThemeChoiceGroup(panel, "导航标签",
+                        new String[]{"仅显示选中项", "始终显示"}, mShowAllNavLabels ? 1 : 0,
+                        index -> saveThemeBoolean("show_all_nav_labels", index == 1));
+                panel.addView(uiText("设置底部导航的停靠样式和标签显示方式。", 12, TXT_DIM, false));
+                break;
+            case 6:
+                addThemeSwitchRow(panel, "触觉反馈",
+                        "触摸导航项目时提供系统触觉反馈。", mHaptics, "haptics");
+                break;
+            case 7:
+                addThemeSwitchRow(panel, "强调对比度",
+                        "设置界面对比度并可恢复默认外观。", mHighContrast, "high_contrast");
+                Button reset = smallBtn("重置主题");
+                reset.setOnClickListener(v -> {
+                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                            .remove("theme_mode").remove("theme_color").remove("palette_style")
+                            .remove("background_style").remove("text_size").remove("card_shape")
+                            .remove("card_spacing").remove("floating_navigation").remove("show_all_nav_labels")
+                            .remove("compact_top_bar").remove("haptics").remove("high_contrast")
+                            .putBoolean("theme_open", true).apply();
+                    recreate();
+                });
+                LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(-1, dp(46));
+                resetLp.topMargin = dp(12);
+                panel.addView(reset, resetLp);
+                break;
+            case 8:
+                panel.addView(uiText("本工具没有内置第三方主题包商店。", 14, TXT, true));
+                TextView desc = uiText("应用内暂未集成主题包导入；可查看上游项目了解主题系统。", 12, TXT_DIM, false);
+                desc.setPadding(0, dp(7), 0, dp(12));
+                panel.addView(desc);
+                Button upstream = smallBtn("查看官方主题项目");
+                upstream.setOnClickListener(v -> openOfficialRepository());
+                panel.addView(upstream, new LinearLayout.LayoutParams(-1, dp(46)));
+                break;
+        }
+        return panel;
+    }
+
+    private void addThemeChoiceGroup(LinearLayout parent, String title, String[] options,
+                                     int selected, ThemeSelectionListener listener) {
+        TextView heading = uiText(title, 13, TXT_DIM, true);
+        LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, -2);
+        headingLp.topMargin = dp(10);
+        headingLp.bottomMargin = dp(7);
+        parent.addView(heading, headingLp);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < options.length; i++) {
+            final int index = i;
+            TextView option = uiText(options[i], options.length > 3 ? 10 : 11,
+                    i == selected ? 0xFF273B5B : TXT, i == selected);
+            option.setGravity(Gravity.CENTER);
+            option.setPadding(dp(3), dp(8), dp(3), dp(8));
+            option.setBackground(round(i == selected ? ACCENT : CARD2, 15));
+            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+            optionLp.setMargins(dp(2), 0, dp(2), 0);
+            row.addView(option, optionLp);
+            option.setOnClickListener(v -> listener.onSelect(index));
+        }
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.bottomMargin = dp(7);
+        parent.addView(row, rowLp);
+    }
+
+    private void addThemeSwitchRow(LinearLayout parent, String title, String summary,
+                                   boolean checked, String preferenceKey) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(uiText(title, 15, TXT, true));
+        TextView hint = uiText(summary, 12, TXT_DIM, false);
+        hint.setPadding(0, dp(3), 0, 0);
+        words.addView(hint);
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.Switch toggle = new android.widget.Switch(this);
+        toggle.setChecked(checked);
+        toggle.setOnCheckedChangeListener((button, value) -> saveThemeBoolean(preferenceKey, value));
+        row.addView(toggle);
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+'''
 s = s[:start] + new_method + helpers + s[end:]
 
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
-    ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\\n        l.setBackground(round(CARD, 24));",
-     "        l.setPadding(dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17), dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17));\\n        l.setBackground(round(CARD, mCardRadius));"),
+    ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\n        l.setBackground(round(CARD, 24));",
+     "        l.setPadding(dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17), dp(mCardSpacingChoice == 0 ? 14 : mCardSpacingChoice == 2 ? 22 : 18), dp(mCardSpacingChoice == 0 ? 13 : mCardSpacingChoice == 2 ? 21 : 17));\n        l.setBackground(round(CARD, mCardRadius));"),
     ("        p.setMargins(0, dp(14), 0, 0);", "        p.setMargins(0, dp(mCardSpacing), 0, 0);"),
-    ("        v.setText(s);\\n        v.setTextSize(16);", "        v.setText(tr(s));\\n        v.setTextSize(16 * mTextScale);"),
+    ("        v.setText(s);\n        v.setTextSize(16);", "        v.setText(tr(s));\n        v.setTextSize(16 * mTextScale);"),
     ("        b.setTextSize(13);", "        b.setTextSize(13 * mTextScale);")
 ]
 for old, new in helper_changes:
