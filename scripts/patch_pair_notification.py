@@ -1,0 +1,190 @@
+from pathlib import Path
+import re
+
+root = Path("app")
+main = root / "src/com/unlock/tool/MainActivity.java"
+manifest = root / "AndroidManifest.xml"
+s = main.read_text(encoding="utf-8")
+
+# Replace the old notification-listener pairing flow with an app-owned RemoteInput notification.
+start = s.find("    private void grabPair() {")
+end = s.find("    private void runCmd() {", start)
+if start < 0 or end < 0:
+    raise SystemExit("pairing method anchors not found")
+replacement = r"""
+    private static final String PAIR_PREFS = "wireless_pair";
+    private static final String PAIR_CODE_KEY = "submitted_code";
+    private static final int PAIR_NOTIFICATION_ID = 7106;
+    private static final String PAIR_CHANNEL_ID = "wireless_pair_code";
+
+    private void startPairFlow() {
+        say("开启无线调试后，点按系统设置中的“使用配对码配对设备”。");
+        showPairCodeNotification();
+        try {
+            startActivity(new android.content.Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS"));
+        } catch (Throwable t) {
+            try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS)); }
+            catch (Throwable ignored) { say("请手动进入设置中的开发者选项 → 无线调试"); }
+        }
+    }
+
+    private void showPairCodeNotification() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7107);
+            say("请允许本应用发送通知，之后即可在通知中输入配对码");
+            return;
+        }
+        android.app.NotificationManager nm =
+                (android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new android.app.NotificationChannel(
+                    PAIR_CHANNEL_ID, "无线调试配对", android.app.NotificationManager.IMPORTANCE_HIGH));
+        }
+        android.content.Intent receiver = new android.content.Intent(this, PairCodeReceiver.class);
+        receiver.setAction("com.unlock.tool.SUBMIT_PAIR_CODE");
+        int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+        if (android.os.Build.VERSION.SDK_INT >= 31) flags |= android.app.PendingIntent.FLAG_MUTABLE;
+        android.app.PendingIntent pending = android.app.PendingIntent.getBroadcast(this, 7106, receiver, flags);
+        android.app.RemoteInput input = new android.app.RemoteInput.Builder("pair_code")
+                .setLabel("输入系统显示的 6 位配对码").build();
+        android.app.Notification.Action action = new android.app.Notification.Action.Builder(
+                android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher),
+                "提交配对码", pending).addRemoteInput(input).build();
+        android.app.Notification.Builder builder = android.os.Build.VERSION.SDK_INT >= 26
+                ? new android.app.Notification.Builder(this, PAIR_CHANNEL_ID)
+                : new android.app.Notification.Builder(this);
+        builder.setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("无线调试配对")
+                .setContentText("打开系统的“使用配对码配对设备”，在此通知中输入六位配对码")
+                .setCategory(android.app.Notification.CATEGORY_STATUS)
+                .setOngoing(true).setAutoCancel(false).addAction(action);
+        nm.notify(PAIR_NOTIFICATION_ID, builder.build());
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 7107 && grantResults.length > 0 &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) showPairCodeNotification();
+    }
+
+    private void consumeSubmittedPairCode() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE);
+        String code = prefs.getString(PAIR_CODE_KEY, null);
+        if (code == null) return;
+        prefs.edit().remove(PAIR_CODE_KEY).apply();
+        if (!code.matches("[0-9]{6}")) { say("配对码格式不正确，请输入系统显示的六位数字"); return; }
+        say("已收到配对码，正在发现无线调试配对端口");
+        doPair(code);
+    }
+
+    private String discoverMdnsEndpoint(String service) {
+        String output = shOut("/data/local/tmp/adb mdns services");
+        if (output == null) return null;
+        for (String line : output.split("\\r?\\n")) {
+            if (!line.contains(service)) continue;
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("([0-9]{1,3}(?:\\.[0-9]{1,3}){3}):([0-9]{1,5})").matcher(line);
+            String endpoint = null;
+            while (matcher.find()) endpoint = matcher.group();
+            if (endpoint != null) return endpoint;
+        }
+        return null;
+    }
+
+    private void doPair(final String code) {
+        new Thread(() -> {
+            if (!ensureAdb()) { say("ADB 初始化失败，无法配对"); return; }
+            String pairing = discoverMdnsEndpoint("_adb-tls-pairing._tcp");
+            if (pairing == null) {
+                say("未发现无线调试配对端口。请确认手机已开启无线调试，并保持配对页面打开后重试。");
+                return;
+            }
+            say("已发现配对服务 " + pairing);
+            String out = shOut("/data/local/tmp/adb pair " + shellQuote(pairing) + " " + shellQuote(code));
+            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
+            if (!paired) { say("ADB 配对失败：" + out); return; }
+            say("无线调试配对成功");
+            String connect = discoverMdnsEndpoint("_adb-tls-connect._tcp");
+            if (connect == null) { say("配对已成功；未发现连接服务，请稍后重试连接"); return; }
+            String conn = shOut("/data/local/tmp/adb connect " + shellQuote(connect));
+            say("ADB 连接结果：" + conn);
+            ((android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE))
+                    .cancel(PAIR_NOTIFICATION_ID);
+        }, "wireless-pair").start();
+    }
+
+"""
+s = s[:start] + replacement + s[end:]
+
+# Pairing flow is consumed on return from the notification action.
+anchor = "        refreshShader();\n        try { resumePairIfPending(); } catch (Throwable ignore) {}"
+if anchor in s:
+    s = s.replace(anchor, "        refreshShader();\n        try { consumeSubmittedPairCode(); } catch (Throwable ignore) {}", 1)
+else:
+    anchor = "        refreshShader();"
+    if s.count(anchor) < 1: raise SystemExit("onResume anchor missing")
+    # Replace only the occurrence in onResume.
+    pos = s.find("    @Override protected void onResume()")
+    i = s.find(anchor, pos)
+    s = s[:i] + anchor + "\n        consumeSubmittedPairCode();" + s[i+len(anchor):]
+
+# Remove all stale NotificationListenerService references.
+s = s.replace("PairCodeListener.lastPort", "null").replace("PairCodeListener.lastCode", "null")
+s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
+main.write_text(s, encoding="utf-8")
+
+# Remove the notification-listener service and register a private RemoteInput receiver.
+m = manifest.read_text(encoding="utf-8")
+m = re.sub(r'\s*<service android:name="\.PairCodeListener".*?</service>', '', m, flags=re.S)
+if 'android.permission.POST_NOTIFICATIONS' not in m:
+    m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
+                  '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>')
+receiver = """
+        <receiver android:name=".PairCodeReceiver" android:exported="false">
+            <intent-filter><action android:name="com.unlock.tool.SUBMIT_PAIR_CODE"/></intent-filter>
+        </receiver>
+"""
+m = m.replace('    </application>', receiver + '    </application>')
+manifest.write_text(m, encoding="utf-8")
+
+receiver_src = r'''package com.unlock.tool;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.app.RemoteInput;
+
+public final class PairCodeReceiver extends BroadcastReceiver {
+    @Override public void onReceive(Context context, Intent intent) {
+        if (intent == null) return;
+        CharSequence value = RemoteInput.getResultsFromIntent(intent) == null ? null :
+                RemoteInput.getResultsFromIntent(intent).getCharSequence("pair_code");
+        if (value == null) return;
+        String code = value.toString().trim();
+        if (!code.matches("[0-9]{6}")) return;
+        context.getSharedPreferences("wireless_pair", Context.MODE_PRIVATE)
+                .edit().putString("submitted_code", code).apply();
+        Intent launch = new Intent(context, MainActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        context.startActivity(launch);
+    }
+}
+'''
+(root / "src/com/unlock/tool/PairCodeReceiver.java").write_text(receiver_src, encoding="utf-8")
+listener = root / "src/com/unlock/tool/PairCodeListener.java"
+if listener.exists(): listener.unlink()
+
+# Remove permission controls/help text from both wireless pairing and About pages.
+s = main.read_text(encoding="utf-8")
+s = re.sub(r'\s*TextView pairStatus = uiText\("首次使用请先授予本应用通知读取权限。"\s*,\s*11, TXT_DIM, false\);.*?pairing.addView\(notificationSettings, notificationLp\);', '', s, flags=re.S)
+s = re.sub(r'\s*addMenuRow\(appPermissions, "▧", "通知读取".*?\);\s*', '\n', s, flags=re.S)
+main.write_text(s, encoding="utf-8")
+
+# Guard against regressions.
+combined = main.read_text(encoding="utf-8") + manifest.read_text(encoding="utf-8")
+for forbidden in ("PairCodeListener", "NotificationListenerService", "ACTION_NOTIFICATION_LISTENER_SETTINGS", "授予通知读取权限", "通知读取权限"):
+    if forbidden in combined: raise SystemExit("legacy notification-listener reference remains: " + forbidden)
+if "RemoteInput.Builder" not in combined or not (root / "src/com/unlock/tool/PairCodeReceiver.java").exists():
+    raise SystemExit("RemoteInput notification implementation missing")
+print("RemoteInput pairing notification patch applied.")
