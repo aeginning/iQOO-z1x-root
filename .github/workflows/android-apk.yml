@@ -42,6 +42,9 @@ jobs:
       - name: Apply UI refinements
         run: |
           python3 scripts/patch_ui.py
+      - name: Replace notification access with pairing input notification
+        run: |
+          python3 scripts/patch_pair_notification.py
       - name: Build APK
         run: |
           chmod +x ./build.sh
