@@ -151,7 +151,7 @@ new_method = r'''    private View buildUi() {
         mRootState.setPadding(0, dp(8), 0, dp(16));
         rootCard.addView(mRootState);
         mStart = new Button(this);
-        mStart.setText("开始提权");
+        mStart.setText(tr("开始提权"));
         mStart.setTextSize(15);
         mStart.setAllCaps(false);
         mStart.setTextColor(0xFF26344D);
@@ -170,7 +170,7 @@ new_method = r'''    private View buildUi() {
         terminalHint.setPadding(0, dp(5), 0, dp(12));
         terminal.addView(terminalHint);
         mCmd = new EditText(this);
-        mCmd.setHint("例如：id   /   getenforce   /   ls /data/adb");
+        mCmd.setHint(tr("例如：id   /   getenforce   /   ls /data/adb"));
         mCmd.setTextSize(13);
         mCmd.setSingleLine(true);
         mCmd.setTextColor(TXT);
@@ -182,7 +182,7 @@ new_method = r'''    private View buildUi() {
         terminalActions.setGravity(Gravity.CENTER_VERTICAL);
         terminalActions.setPadding(0, dp(10), 0, 0);
         mRootSw = new android.widget.CheckBox(this);
-        mRootSw.setText("使用 Root 权限");
+        mRootSw.setText(tr("使用 Root 权限"));
         mRootSw.setTextSize(12);
         mRootSw.setTextColor(TXT_DIM);
         mRootSw.setChecked(false);
@@ -302,6 +302,13 @@ new_method = r'''    private View buildUi() {
         settings.setPadding(dp(16), dp(12), dp(16), dp(108));
         addPageTitle(settings, "设置");
 
+        LinearLayout languagePrefs = new LinearLayout(this);
+        languagePrefs.setOrientation(LinearLayout.VERTICAL);
+        addMenuRow(languagePrefs, "文", "语言 / Language",
+                "当前：" + (isEnglish() ? "English" : "简体中文") + " · 点击切换界面语言",
+                "›", true, true, v -> chooseLanguage());
+        settings.addView(languagePrefs, cardLp());
+
         LinearLayout securityPrefs = new LinearLayout(this);
         securityPrefs.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(securityPrefs, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
@@ -399,9 +406,93 @@ new_method = r'''    private View buildUi() {
         page.addView(heading);
     }
 
+    private boolean isEnglish() {
+        return getSharedPreferences("ui_preferences", MODE_PRIVATE).getBoolean("english", false);
+    }
+
+    private void chooseLanguage() {
+        String[] choices = {"简体中文", "English"};
+        new android.app.AlertDialog.Builder(this).setTitle("语言 / Language")
+                .setSingleChoiceItems(choices, isEnglish() ? 1 : 0, (dialog, which) -> {
+                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("english", which == 1).apply();
+                    dialog.dismiss();
+                    recreate();
+                }).setNegativeButton("取消", null).show();
+    }
+
+    private String tr(String value) {
+        if (!isEnglish() || value == null) return value;
+        switch (value) {
+            case "临时 Root 工具": return "Temporary Root Tool";
+            case "临时 Root": return "Temporary Root";
+            case "待启动": return "Not started";
+            case "无线调试通道": return "Wireless debugging";
+            case "临时提权框架": return "Temporary privilege framework";
+            case "管理器版本": return "Manager version";
+            case "内核版本": return "Kernel version";
+            case "内核适配": return "Kernel support";
+            case "提权方式": return "Privilege method";
+            case "设备型号": return "Device model";
+            case "系统版本": return "Android version";
+            case "系统指纹": return "Build fingerprint";
+            case "SELinux 状态": return "SELinux status";
+            case "可在 Shell 中查询": return "Check in Shell";
+            case "系统默认": return "System default";
+            case "支持开发": return "Support development";
+            case "了解 SukiSU": return "About SukiSU";
+            case "超级用户": return "Superuser";
+            case "等待 Shizuku 授权": return "Waiting for Shizuku";
+            case "开始提权": return "Start";
+            case "Shell 终端": return "Shell terminal";
+            case "输入命令并选择执行权限。Root 模式默认关闭。": return "Enter a command and choose permissions. Root mode is off by default.";
+            case "使用 Root 权限": return "Run with Root";
+            case "执行命令": return "Run command";
+            case "模块与工具": return "Modules & tools";
+            case "内核模块": return "Kernel module";
+            case "无线调试配对": return "Wireless debugging pairing";
+            case "运行日志": return "Runtime log";
+            case "执行记录与诊断信息": return "Execution and diagnostic details";
+            case "复制日志": return "Copy log";
+            case "复制命令": return "Copy command";
+            case "设置": return "Settings";
+            case "语言 / Language": return "Language";
+            case "当前：": return "Current: ";
+            case "简体中文": return "Simplified Chinese";
+            case "点击切换界面语言": return "Tap to change the interface language";
+            case "Shizuku 授权": return "Shizuku permission";
+            case "管理提权所需的 Shizuku 运行与权限": return "Manage Shizuku runtime and permissions";
+            case "通知读取": return "Notification access";
+            case "用于自动读取无线调试配对码": return "Read wireless debugging pairing codes";
+            case "复制运行日志": return "Copy runtime log";
+            case "复制运行记录用于问题诊断": return "Copy logs for troubleshooting";
+            case "兼容项目": return "Compatibility";
+            case "查看 SukiSU Nova 官方项目说明；本工具并非官方管理器": return "SukiSU Nova project information; this is not its official manager";
+            case "默认关闭；需要时在终端页手动启用": return "Off by default; enable it on the terminal page";
+            case "已启用 Root Shell 执行": return "Root Shell execution enabled";
+            case "配对端口": return "Pairing port";
+            case "6 位配对码": return "6-digit pairing code";
+            case "从通知读取配对信息": return "Read pairing details from notifications";
+            case "打开无线调试并开始配对": return "Open wireless debugging and pair";
+            case "待检测": return "Pending";
+            case "检测 ADB 端口": return "Detect ADB port";
+            case "检测配对状态": return "Check pairing status";
+            case "连接 ADB 服务": return "Connect to ADB service";
+            case "验证连接状态": return "Verify connection";
+            case "检查现有服务": return "Check existing services";
+            case "模块文件": return "Module file";
+            case "适配设备": return "Supported devices";
+            case "配套脚本": return "Setup script";
+            case "在系统开发者选项中开启无线调试，再使用配对码建立 ADB 通道。": return "Enable Wireless debugging in Developer options, then pair to establish an ADB connection.";
+            case "内核：": return "Kernel: ";
+            case "例如：id   /   getenforce   /   ls /data/adb": return "e.g. id   /   getenforce   /   ls /data/adb";
+            case "取消": return "Cancel";
+            default: return value;
+        }
+    }
+
     private TextView uiText(String value, float size, int color, boolean bold) {
         TextView text = new TextView(this);
-        text.setText(value);
+        text.setText(tr(value));
         text.setTextSize(size);
         text.setTextColor(color);
         text.setGravity(Gravity.CENTER_VERTICAL);
