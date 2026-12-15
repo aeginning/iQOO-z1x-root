@@ -178,7 +178,15 @@ if listener.exists(): listener.unlink()
 # Remove permission controls/help text from both wireless pairing and About pages.
 s = main.read_text(encoding="utf-8")
 s = re.sub(r'\s*TextView pairStatus = uiText\("首次使用请先授予本应用通知读取权限。"\s*,\s*11, TXT_DIM, false\);.*?pairing.addView\(notificationSettings, notificationLp\);', '', s, flags=re.S)
-s = re.sub(r'\s*addMenuRow\(appPermissions, "▧", "通知读取".*?\);\s*', '\n', s, flags=re.S)
+old_permission_row = """        addMenuRow(appPermissions, "▧", "通知读取", "用于自动读取无线调试配对码", "›", false, false,
+                v -> {
+                    try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+                    catch (Throwable t) { toast("无法打开通知读取设置"); }
+                });
+"""
+if old_permission_row not in s:
+    raise SystemExit("About-page notification permission row not found")
+s = s.replace(old_permission_row, "", 1)
 main.write_text(s, encoding="utf-8")
 
 # Guard against regressions.
