@@ -657,7 +657,7 @@ new_method = r'''    private View buildUi() {
                 : "Shizuku 未运行；无线调试配对不等于 Shell 已连接"));
         if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
         if (mShizukuStatusValue != null) {
-            mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
+            mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 已授权" : "🔴 Shizuku 未授权");
             mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
         }
         if (mWirelessStatusValue != null) {
