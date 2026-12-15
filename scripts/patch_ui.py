@@ -359,7 +359,6 @@ new_method = r'''    private View buildUi() {
                     try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
                     catch (Throwable t) { toast("无法打开通知读取设置"); }
                 });
-        addRootSwitchRow(appPermissions);
         settings.addView(appPermissions, cardLp());
 
         LinearLayout appInfo = card();
