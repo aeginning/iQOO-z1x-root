@@ -73,13 +73,19 @@ notice_method = r'''    private void showRiskNotice() {
         body.setText(notice);
         body.setTextSize(14);
         body.setTextColor(TXT);
-        body.setLineSpacing(dp(4), 1.0f);
+        body.setLineSpacing(dp(5), 1.0f);
+        body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        body.setPadding(dp(18), dp(12), dp(18), dp(12));
+        body.setMinHeight(dp(120));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.setFillViewport(false);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setBackgroundColor(CARD);
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
+        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, dp(380)));
         new android.app.AlertDialog.Builder(this)
                 .setTitle("临时Root工具风险提示与使用须知")
-                .setView(scroll)
+                .setView(scroll, dp(8), dp(4), dp(8), dp(4))
                 .setPositiveButton("我已阅读并理解，继续使用", (dialog, which) -> { })
                 .setNegativeButton("退出应用", (dialog, which) -> finish())
                 .setCancelable(false)
@@ -92,9 +98,15 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
         body.setText("即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\n\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
         body.setTextSize(14);
         body.setTextColor(TXT);
-        body.setLineSpacing(dp(4), 1.0f);
+        body.setLineSpacing(dp(5), 1.0f);
+        body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        body.setPadding(dp(18), dp(12), dp(18), dp(12));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setBackgroundColor(CARD);
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
+        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, dp(260)));
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle("提权前风险确认")
                 .setView(scroll)
