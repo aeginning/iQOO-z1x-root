@@ -46,10 +46,36 @@ jobs:
         run: |
           chmod +x ./build.sh
           ./build.sh
-      - name: Upload APK artifact
+      - name: Sign APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing required GitHub Actions secret: $name" >&2
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/release-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore"
+          apksigner sign \
+            --ks "$keystore" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out out/Unlock-MaterialYou-release.apk \
+            out/Unlock-MaterialYou-unsigned.apk
+          apksigner verify --verbose --print-certs out/Unlock-MaterialYou-release.apk
+          rm -f "$keystore"
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Unlock-MaterialYou-${{ github.run_number }}
-          path: out/Unlock-MaterialYou-unsigned.apk
+          name: Unlock-MaterialYou-release-${{ github.run_number }}
+          path: out/Unlock-MaterialYou-release.apk
           if-no-files-found: error
           retention-days: 30
