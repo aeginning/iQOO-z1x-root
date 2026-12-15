@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - feature/execution-scheme-picker
+      - audit/fix-wireless-adb-ci
 
 permissions:
   contents: read
