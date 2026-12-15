@@ -347,8 +347,7 @@ new_method = r'''    private View buildUi() {
                     try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
                     catch (Throwable t) { toast("无法打开通知读取设置"); }
                 });
-        addMenuRow(securityPrefs, "⌘", "Shell Root 权限", "默认关闭；需要时在终端页手动启用", "关闭", false, true,
-                v -> selectPage(1));
+        addRootSwitchRow(securityPrefs);
         settings.addView(securityPrefs, cardLp());
 
         LinearLayout diagnostics = new LinearLayout(this);
@@ -523,6 +522,34 @@ new_method = r'''    private View buildUi() {
             row.setClickable(true);
             row.setOnClickListener(listener);
         }
+    }
+
+    private void addRootSwitchRow(LinearLayout group) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        row.setBackground(roundedCorners(CARD, 23, 23));
+        TextView icon = uiText("⌘", 20, ACCENT2, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(round(CARD2, 14));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(12), 0, dp(6), 0);
+        words.addView(uiText("Shell Root 权限", 16, TXT, false));
+        TextView summary = uiText("默认关闭；需要时在终端页手动启用", 12, TXT_DIM, false);
+        words.addView(summary);
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.Switch toggle = new android.widget.Switch(this);
+        toggle.setChecked(mRootSw != null && mRootSw.isChecked());
+        toggle.setOnCheckedChangeListener((button, checked) -> {
+            if (mRootSw != null) mRootSw.setChecked(checked);
+            summary.setText(checked ? "已启用 Root Shell 执行" : "默认关闭；需要时手动启用");
+        });
+        row.addView(toggle);
+        row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
+        group.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private GradientDrawable roundedCorners(int color, float top, float bottom) {
