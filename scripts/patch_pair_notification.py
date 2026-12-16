@@ -400,7 +400,7 @@ if "private String shellQuote(String value)" not in s:
 main.write_text(s, encoding="utf-8")
 
 # Remove all stale NotificationListenerService references.
-s = re.sub(r"PairCodeListener\\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
+s = re.sub(r"PairCodeListener\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
 main.write_text(s, encoding="utf-8")
 
