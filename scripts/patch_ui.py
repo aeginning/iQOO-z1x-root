@@ -2155,7 +2155,7 @@ theme_file = None
 for values_dir in Path("app/res").glob("values*"):
     for resource_file in values_dir.glob("*.xml"):
         raw = resource_file.read_text(encoding="utf-8")
-        pattern = re.compile(r'(<style\\b(?=[^>]*\\bname=["\\\']' + re.escape(theme_name) + r'["\\\'])[^>]*>)(.*?)(</style>)', re.S)
+        pattern = re.compile(r'(<style\b(?=[^>]*\bname=["\']' + re.escape(theme_name) + r'["\'])[^>]*>)(.*?)(</style>)', re.S)
         match = pattern.search(raw)
         if not match:
             continue
@@ -2167,7 +2167,7 @@ for values_dir in Path("app/res").glob("values*"):
             additions.append('    <item name="android:windowLightStatusBar">true</item>')
         if 'name="android:statusBarColor"' not in body:
             additions.append('    <item name="android:statusBarColor">#F1F2F8</item>')
-        raw = raw[:match.start(2)] + body + ("\\n" + "\\n".join(additions) + "\\n" if additions else "") + raw[match.end(2):]
+        raw = raw[:match.start(2)] + body + ("\n" + "\n".join(additions) + "\n" if additions else "") + raw[match.end(2):]
         if "UnlockMaterialActionBar" not in raw:
             raw = raw.replace("</resources>", '''
     <style name="UnlockMaterialActionBar" parent="@android:style/Widget.Material.Light.ActionBar">
