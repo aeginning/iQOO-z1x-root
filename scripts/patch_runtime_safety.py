@@ -71,25 +71,10 @@ root_old = '''                if (useRoot) {
                     }
                 } else {'''
 root_new = '''                if (useRoot) {
-                    String requestId = Long.toHexString(android.os.SystemClock.elapsedRealtimeNanos());
-                    String completion = "__ROOT_CMD_DONE_" + requestId + "__";
-                    String script = c + "\\nprintf '\\\\n" + completion + "\\\\n'\\n";
-                    sh("rm -f /data/local/tmp/rootout /data/local/tmp/rootcmd.run; printf '%s' "
-                            + shellQuote(script) + " > /data/local/tmp/rootcmd.sh");
-                    String out = "";
-                    boolean completed = false;
-                    for (int attempt = 0; attempt < 100; attempt++) {
-                        Thread.sleep(200);
-                        out = shOut("cat /data/local/tmp/rootout 2>/dev/null");
-                        if (out != null && out.contains(completion)) {
-                            completed = true;
-                            break;
-                        }
-                    }
-                    if (!completed) {
-                        say("Root 命令等待超时：未收到本次执行完成标记；为避免重复执行，没有自动重跑命令。请检查 rootd 状态和日志。");
+                    String out = runRootCommand(c);
+                    if (out == null || out.trim().isEmpty()) {
+                        say("Root 命令没有返回输出");
                     } else {
-                        out = out.substring(0, out.indexOf(completion));
                         for (String l : out.split("\\n")) if (!l.trim().isEmpty()) say("  " + l);
                     }
                 } else {'''
@@ -182,6 +167,58 @@ buffer_replacement = """            mBuf.append(s).append('\\n');
 if s.count(buffer_anchor) != 1:
     raise SystemExit("Could not locate in-memory log buffer append")
 s = s.replace(buffer_anchor, buffer_replacement, 1)
+
+
+# The app UID is the identity SukiSU can prompt and allowlist. The older
+# rootd queue remains the fallback for temporary-root variants with no su.
+root_helpers = r"""    private String runRootDaemonCommand(String command) throws Exception {
+        String requestId = Long.toHexString(android.os.SystemClock.elapsedRealtimeNanos());
+        String completion = "__ROOT_CMD_DONE_" + requestId + "__";
+        String script = command + "\n" + "printf '\\n" + completion + "\\n'\n";
+        String enqueue = shOut("rm -f /data/local/tmp/rootout /data/local/tmp/rootcmd.run; printf '%s' "
+                + shellQuote(script) + " > /data/local/tmp/rootcmd.sh; echo __ROOT_QUEUE_SUBMITTED__$?");
+        if (enqueue == null || !enqueue.contains("__ROOT_QUEUE_SUBMITTED__0")) {
+            throw new java.io.IOException("无法向临时 rootd 通道提交命令：" + enqueue);
+        }
+        String poll = "i=0; while [ $i -lt 25 ]; do "
+                + "if grep -Fq " + shellQuote(completion)
+                + " /data/local/tmp/rootout 2>/dev/null; then "
+                + "cat /data/local/tmp/rootout; exit 0; fi; "
+                + "i=$((i+1)); sleep 1; done; echo __ROOT_QUEUE_TIMEOUT__";
+        String result = shOut(poll);
+        if (result == null || !result.contains(completion)) {
+            throw new java.io.IOException("临时 rootd 命令等待超时；未检测到本次完成标记：" + result);
+        }
+        return result.substring(0, result.indexOf(completion));
+    }
+
+    private String runRootCommand(String command) throws Exception {
+        final Process process;
+        try {
+            process = new ProcessBuilder("su", "-c", command)
+                    .redirectErrorStream(true).start();
+        } catch (java.io.IOException noSuBinary) {
+            say("当前系统没有可启动的 su 入口，尝试临时 rootd 命令通道");
+            return runRootDaemonCommand(command);
+        }
+
+        enforceAdbTimeout(process, 60_000L, "Root Shell");
+        StringBuilder output = new StringBuilder();
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(process.getInputStream(), "UTF-8"))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                output.append(line).append('\n');
+                say(line);
+            }
+        }
+        int exitCode = process.waitFor();
+        if (exitCode != 0) {
+            output.insert(0, "[su exit code=" + exitCode + "]\n");
+            say("SukiSU su 命令退出码：" + exitCode);
+        }
+        return output.toString();
+    }
 
 # Prevent concurrent terminal requests from overwriting the rootd command file.
 if "private volatile boolean mCommandRunning;" not in s:
@@ -280,6 +317,8 @@ checks = (
     'enforceAdbTimeout(p, 45_000L, "本机 ADB");',
     "private synchronized void say(String s) {",
     "private volatile boolean mCommandRunning;",
+    "private String runRootDaemonCommand(String command) throws Exception",
+    "private String runRootCommand(String command) throws Exception",
     'if (mLogFile.length() > 1024L * 1024L)',
     "private void readShizukuStream(ParcelFileDescriptor descriptor, StringBuilder output, boolean isError)",
     r"output.append(line).append('\n');",
