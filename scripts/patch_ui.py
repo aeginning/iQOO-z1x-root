@@ -202,7 +202,8 @@ field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuSta
     private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mLineSpacingChoice, mPageInsetChoice, mThemeCategory;
     private float mTextScale = 1f, mIconScale = 1f, mCardRadius = 24f, mCardSpacing = 14f, mLineSpacingScale = 1f, mPageInset = 16f;
     private boolean mFloatingNavigation = true, mShowAllNavLabels;
-    private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
+    private boolean mCompactTopBar, mHaptics = true, mHighContrast;
+    private int mMotionLevel;"""
 # Replace the TextView declaration that owns the original log view. Do not
 # assume the other fields are present or declared in a particular order.
 field_match = re.search(r"(?m)^\s*private\s+TextView\s+[^;]*\bmLog\b[^;]*;", s)
@@ -629,21 +630,38 @@ new_method = r'''    private View buildUi() {
         if (page == null) return;
         page.animate().cancel();
         page.setVisibility(View.VISIBLE);
-        page.setAlpha(0f);
-        page.setScaleX(0.985f);
-        page.setScaleY(0.985f);
-        page.setTranslationY(dp(18));
-        page.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                .setDuration(280)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f))
+        if (mMotionLevel >= 2) {
+            page.setAlpha(1f);
+            page.setScaleX(1f);
+            page.setScaleY(1f);
+            page.setTranslationY(0f);
+            return;
+        }
+        boolean reduced = mMotionLevel == 1;
+        page.setAlpha(reduced ? 0.88f : 0f);
+        page.setScaleX(1f);
+        page.setScaleY(1f);
+        page.setTranslationY(reduced ? dp(4) : dp(18));
+        page.animate().alpha(1f).translationY(0f)
+                .setDuration(reduced ? 110 : 280)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(reduced ? 1f : 1.7f))
                 .start();
     }
 
     private void animatePageOut(final View page, final int pageIndex) {
         if (page == null) return;
         page.animate().cancel();
-        page.animate().alpha(0f).scaleX(0.99f).scaleY(0.99f)
-                .translationY(-dp(5)).setDuration(120)
+        if (mMotionLevel >= 2) {
+            if (mSelectedPage != pageIndex) page.setVisibility(View.GONE);
+            page.setAlpha(1f);
+            page.setScaleX(1f);
+            page.setScaleY(1f);
+            page.setTranslationY(0f);
+            return;
+        }
+        boolean reduced = mMotionLevel == 1;
+        page.animate().alpha(0f).translationY(reduced ? 0f : -dp(5))
+                .setDuration(reduced ? 80 : 120)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator())
                 .withEndAction(() -> {
                     if (mSelectedPage != pageIndex) {
@@ -684,12 +702,18 @@ new_method = r'''    private View buildUi() {
             }
             mNavItems[i].animate().cancel();
             mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
-            mNavItems[i].animate().scaleX(i == index ? 1.04f : 1f)
-                    .scaleY(i == index ? 1.04f : 1f)
-                    .translationY(i == index ? -dp(2) : 0f)
-                    .setDuration(210)
-                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.15f))
-                    .start();
+            if (mMotionLevel == 0) {
+                mNavItems[i].animate().scaleX(i == index ? 1.04f : 1f)
+                        .scaleY(i == index ? 1.04f : 1f)
+                        .translationY(i == index ? -dp(2) : 0f)
+                        .setDuration(210)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.15f))
+                        .start();
+            } else {
+                mNavItems[i].setScaleX(1f);
+                mNavItems[i].setScaleY(1f);
+                mNavItems[i].setTranslationY(0f);
+            }
             mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
             mNavLabels[i].setVisibility(mShowAllNavLabels || i == index ? View.VISIBLE : View.GONE);
             mNavLabels[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
@@ -882,6 +906,11 @@ new_method = r'''    private View buildUi() {
             case "仅显示选中项": return "Selected only";
             case "始终显示": return "Always show";
             case "触觉反馈": return "Haptic feedback";
+            case "动态效果": return "Motion effects";
+            case "完整": return "Full";
+            case "简化": return "Reduced";
+            case "动态效果会在页面切换时显示。": return "Motion effects are shown during page transitions.";
+            case "简化会缩短页面过渡并移除缩放和弹跳；关闭会立即切换页面。": return "Reduced shortens transitions and removes scaling and bounce; off switches pages immediately.";
             case "开启": return "On";
             case "关闭": return "Off";
             case "强调对比度": return "Boost contrast";
@@ -1360,6 +1389,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         mShowAllNavLabels = p.getBoolean("show_all_nav_labels", false);
         mCompactTopBar = p.getBoolean("compact_top_bar", false);
         mHaptics = p.getBoolean("haptics", true);
+        mMotionLevel = Math.max(0, Math.min(2, p.getInt("motion_level", 1)));
         mHighContrast = p.getBoolean("high_contrast", false);
         mThemeCategory = p.getInt("theme_category", 0);
         mTextSizeChoice = Math.max(0, Math.min(6, mTextSizeChoice));
@@ -1687,7 +1717,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 caption.setGravity(Gravity.CENTER);
                 tile.addView(glyph);
                 tile.addView(caption);
-                tile.setMinHeight(dp(76));
+                tile.setMinimumHeight(dp(76));
                 LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
                 tileLp.setMargins(dp(3), dp(3), dp(3), dp(3));
                 row.addView(tile, tileLp);
@@ -1803,6 +1833,10 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 panel.addView(uiText("设置底部导航的停靠样式和标签显示方式。", 12, TXT_DIM, false));
                 break;
             case 6:
+                addThemeChoiceGroup(panel, "动态效果",
+                        new String[]{"完整", "简化", "关闭"}, mMotionLevel,
+                        index -> saveThemeInt("motion_level", index));
+                panel.addView(uiText("简化会缩短页面过渡并移除缩放和弹跳；关闭会立即切换页面。", 12, TXT_DIM, false));
                 addThemeSwitchRow(panel, "触觉反馈",
                         "触摸导航项目时提供系统触觉反馈。", mHaptics, "haptics");
                 break;
@@ -1815,7 +1849,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                             .remove("theme_mode").remove("theme_color").remove("palette_style")
                             .remove("background_style").remove("text_size").remove("card_shape")
                             .remove("card_spacing").remove("floating_navigation").remove("show_all_nav_labels")
-                            .remove("compact_top_bar").remove("haptics").remove("high_contrast")
+                            .remove("compact_top_bar").remove("haptics").remove("high_contrast").remove("motion_level")
                             .remove("icon_size").remove("custom_accent_color")
                             .remove("line_spacing").remove("page_inset")
                             .remove("text_size_v2").remove("line_spacing_v2")
