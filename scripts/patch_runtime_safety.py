@@ -218,6 +218,64 @@ if s.count(run_end) != 1:
     raise SystemExit("Could not locate runCmd worker completion")
 s = s.replace(run_end, run_end_new, 1)
 
+
+# Drain Shizuku stdout and stderr concurrently. Sequential pipe reads can
+# deadlock when the child fills stderr while the caller is waiting for stdout EOF.
+stream_helper = """    private void readShizukuStream(ParcelFileDescriptor descriptor, StringBuilder output, boolean isError) {
+        if (descriptor == null) return;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(
+                        new ParcelFileDescriptor.AutoCloseInputStream(descriptor), "UTF-8"))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                output.append(line).append('\\\\n');
+                say(isError ? "! " + line : line);
+            }
+        } catch (Throwable t) {
+            say("读取 Shizuku 输出失败：" + t);
+        }
+    }
+
+"""
+shout_anchor = "    private String shOut(String cmd) {"
+if s.count(shout_anchor) != 1:
+    raise SystemExit("Could not locate shOut for concurrent stream draining")
+s = s.replace(shout_anchor, stream_helper + shout_anchor, 1)
+
+streams_old = """            inPfd = rp.getInputStream();
+            errPfd = rp.getErrorStream();
+            java.io.BufferedReader r = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(
+                            new ParcelFileDescriptor.AutoCloseInputStream(inPfd), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) { sb.append(line).append('\\\\n'); say(line); }
+            java.io.BufferedReader e = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(
+                            new ParcelFileDescriptor.AutoCloseInputStream(errPfd), "UTF-8"));
+            while ((line = e.readLine()) != null) { sb.append(line).append('\\\\n'); say("! " + line); }
+            int rc = rp.waitFor();
+            if (rc != 0) say("(退出码 " + rc + ")");"""
+streams_new = """            inPfd = rp.getInputStream();
+            errPfd = rp.getErrorStream();
+            final ParcelFileDescriptor stdoutDescriptor = inPfd;
+            final ParcelFileDescriptor stderrDescriptor = errPfd;
+            StringBuilder stdout = new StringBuilder();
+            StringBuilder stderr = new StringBuilder();
+            Thread stdoutReader = new Thread(
+                    () -> readShizukuStream(stdoutDescriptor, stdout, false), "shizuku-stdout");
+            Thread stderrReader = new Thread(
+                    () -> readShizukuStream(stderrDescriptor, stderr, true), "shizuku-stderr");
+            stdoutReader.start();
+            stderrReader.start();
+            int rc = rp.waitFor();
+            stdoutReader.join();
+            stderrReader.join();
+            sb.append(stdout).append(stderr);
+            if (rc != 0) say("(退出码 " + rc + ")");"""
+if s.count(streams_old) != 1:
+    raise SystemExit(f"Expected one sequential Shizuku stream reader, found {s.count(streams_old)}")
+s = s.replace(streams_old, streams_new, 1)
+
 # Postconditions: stop rather than silently leaving a half-applied patch.
 checks = (
     "if (koName == null) {",
@@ -227,6 +285,8 @@ checks = (
     "private synchronized void say(String s) {",
     "private volatile boolean mCommandRunning;",
     'if (mLogFile.length() > 1024L * 1024L)',
+    "private void readShizukuStream(ParcelFileDescriptor descriptor, StringBuilder output, boolean isError)",
+    'Thread stderrReader = new Thread(',
     "super.onResume();\n        refreshPermissionStatus();",
 )
 for check in checks:
