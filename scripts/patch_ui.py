@@ -1934,74 +1934,6 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 '''
 s = s[:start] + new_method + helpers + s[end:]
 
-# Use a Shizuku-style guided wireless debugging flow without manual code entry.
-pair_method_old = """    private void doPair() {
-        final String port = mPairPort.getText().toString().trim();
-        final String code = mPairCode.getText().toString().trim();
-        if (port.isEmpty() || code.isEmpty()) { say("请填配对端口和 6 位码"); return; }
-        mPairSucceeded = false;
-        say("— 无线配对 —");
-        new Thread(() -> {
-            ensureAdb();
-            step(0, true, "端口 " + port);
-            String out = shOut("/data/local/tmp/adb pair 127.0.0.1:" + port + " " + code);
-            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
-            step(1, paired, paired ? "已配对" : "配对失败");
-            if (!paired) { say("配对输出：" + out); return; }
-
-            String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:5555");
-            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
-            step(2, connected, connected ? "连接成功" : "连接失败");
-
-            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:5555 shell id");
-            boolean ok2 = id != null && id.contains("uid=");
-            step(3, ok2, ok2 ? "验证通过" : "验证失败");
-            if (ok2) say("adb shell: " + id.trim());
-
-            String ps = shOut("ps -A 2>/dev/null | grep -c -E 'shizuku|stellar'");
-            step(4, true, "已完成");
-            say("adb 通道可用后，可改用无线调试直接执行命令");
-        }, "pair").start();
-    }"""
-pair_method_new = """    private void doPair() {
-        startPairFlow();
-    }
-
-    private void grabPair() {
-        startPairFlow();
-    }"""
-
-
-pair_method_start = s.find("    private void doPair() {")
-pair_method_end = s.find("    private void runCmd() {", pair_method_start)
-if pair_method_start < 0 or pair_method_end < 0:
-    raise SystemExit("Could not locate doPair method boundaries")
-s = s[:pair_method_start] + pair_method_new + "\n\n" + s[pair_method_end:]
-
-adb_old = """    private void ensureAdb() {
-        if (mAdbReady) return;
-        File ext = extDir();
-        if (ext == null) { say("无目录"); return; }
-        File f = new File(ext, "adb");
-        try { if (!f.exists()) copyAsset("adb", f); } catch (Throwable t) { say("释放 adb 失败: " + t); return; }
-        sh("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
-        mAdbReady = true;
-    }"""
-adb_new = """    private boolean ensureAdb() {\n        return ensureLocalAdb();\n    }"""
-if s.count(adb_old) != 1:
-    raise SystemExit("Could not locate ensureAdb implementation")
-s = s.replace(adb_old, adb_new, 1)
-
-quote_anchor = """    private void runCmd() {"""
-quote_method = """    private String shellQuote(String value) {
-        if (value == null) return "''";
-        return "'" + value.replace("'", "'\\\\''") + "'";
-    }
-
-"""
-if s.count(quote_anchor) != 1:
-    raise SystemExit("Could not locate runCmd for shell quoting helper")
-s = s.replace(quote_anchor, quote_method + quote_anchor, 1)
 s = s.replace(
     """        say("$ " + c);
         new Thread(() -> {
@@ -2034,18 +1966,6 @@ s = "\n".join(source_lines) + "\n"
 if "final boolean useRoot = mRootSw != null && mRootSw.isChecked();" not in s:
     raise SystemExit("Root checkbox state is not captured on the UI thread")
 
-# Pairing codes are credentials for a short-lived ADB pairing session; do not persist them in logs.
-s = s.replace(
-    'say("通知抓取: 端口=" + p + " 配对码=" + c',
-    'say("通知抓取: 端口=" + p + " 配对码=" + (c == null ? "无" : "已隐藏")',
-    1
-)
-s = s.replace(
-    'say("自动抓取: 端口=" + port + " 码=" + code);',
-    'say("自动抓取: 端口=" + port + " 配对码已隐藏");',
-    1
-)
-
 # A failed exploit must never reboot the device automatically without confirmation.
 reboot_old = """    private void scheduleReboot(String why) {
         if (mRebootPending) return;
@@ -2075,55 +1995,6 @@ if s.count(reboot_old) != 1:
     raise SystemExit("Could not locate automatic reboot implementation")
 s = s.replace(reboot_old, reboot_new, 1)
 
-# Do not include notification body in logs; it may contain the pairing code.
-grab_log_old = """        say("通知抓取: 端口=" + p + " 配对码=" + c
-            + (PairCodeListener.lastText != null ? " | " + PairCodeListener.lastText : ""));"""
-grab_log_new = """        say("通知抓取: 端口=" + p + " 配对码=" + (c == null ? "无" : "已隐藏"));"""
-if s.count(grab_log_old) == 1:
-    s = s.replace(grab_log_old, grab_log_new, 1)
-
-# Restrict notification parsing to actual wireless-debugging pairing notices.
-listener_path = Path("app/src/com/unlock/tool/PairCodeListener.java")
-if listener_path.is_file():
-    listener = listener_path.read_text(encoding="utf-8")
-    old_filter = """            boolean looksPairing = all.contains("配对") || all.contains("pair")
-                    || pkg.contains("settings") || pkg.contains("android");"""
-    new_filter = """            String lower = all.toLowerCase(java.util.Locale.ROOT);
-            boolean looksPairing = lower.contains("配对") || lower.contains("pair")
-                    || lower.contains("wireless debugging") || lower.contains("无线调试");
-            if (!looksPairing || !(pkg.startsWith("com.android.") || pkg.equals("android"))) return;"""
-    if listener.count(old_filter) != 1:
-        raise SystemExit("Could not locate broad notification pairing filter")
-    listener = listener.replace(old_filter, new_filter, 1)
-    listener = listener.replace(
-        '            lastText = all.trim();',
-        '            lastText = "无线调试配对通知";',
-        1
-    )
-    listener_path.write_text(listener, encoding="utf-8")
-    pair_start_old = """    private void startPairFlow() {
-        mPairPending = true;"""
-    pair_start_new = """    private void startPairFlow() {
-        mPairPending = true;
-        PairCodeListener.lastCode = null;
-        PairCodeListener.lastPort = null;"""
-    if s.count(pair_start_old) != 1:
-        raise SystemExit("Could not locate startPairFlow to clear stale pairing data")
-    s = s.replace(pair_start_old, pair_start_new, 1)
-else:
-    raise SystemExit("PairCodeListener.java not found after source extraction")
-
-# Remove the legacy manual port/code inputs from the pairing resume path.
-resume_old = """        if (code != null) mPairCode.setText(code);
-        if (port != null) mPairPort.setText(port);
-        say("自动抓取: 端口=" + port + " 配对码已隐藏");
-        doPair();"""
-resume_new = """        say("已从系统配对通知读取配对信息，正在自动配对");
-        doPair();"""
-if s.count(resume_old) != 1:
-    raise SystemExit("Could not locate legacy resume pairing inputs")
-s = s.replace(resume_old, resume_new, 1)
-
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
     ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\n        l.setBackground(round(CARD, 24));",
@@ -2137,14 +2008,6 @@ for old, new in helper_changes:
     if s.count(old) != 1:
         raise SystemExit("Could not locate helper setting target: " + old[:45])
     s = s.replace(old, new, 1)
-
-state_old = """            mStateLine.setText(s);
-            mStateLine.setTextColor(color);"""
-state_new = """            mStateLine.setText(s);
-            mStateLine.setTextColor(color);"""
-if s.count(state_old) != 1:
-    raise SystemExit("Could not locate setState body")
-s = s.replace(state_old, state_new, 1)
 
 if s.count("private View buildUi()") != 1 or s.count("private LinearLayout card()") != 1:
     raise SystemExit("UI method boundary check failed")
