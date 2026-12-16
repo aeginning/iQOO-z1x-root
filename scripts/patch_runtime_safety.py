@@ -188,7 +188,7 @@ if "private volatile boolean mCommandRunning;" not in s:
     run_anchor = "    private void runCmd() {"
     if s.count(run_anchor) != 1:
         raise SystemExit("Could not locate runCmd for concurrency guard")
-    s = s.replace(run_anchor, "    private volatile boolean mCommandRunning;\\n\\n" + run_anchor, 1)
+    s = s.replace(run_anchor, "    private volatile boolean mCommandRunning;\n\n" + run_anchor, 1)
 run_header = """    private void runCmd() {
         final String c = mCmd.getText().toString().trim();"""
 run_header_new = """    private void runCmd() {
