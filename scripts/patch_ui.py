@@ -71,25 +71,46 @@ notice_method = r'''    private void showRiskNotice() {
                 + "确认：我已阅读并理解上述风险，知晓临时Root可能造成设备损坏和数据丢失，并自愿在自有/授权设备上使用。";
         android.widget.TextView body = new android.widget.TextView(this);
         body.setText(notice);
-        body.setTextSize(14);
+        body.setTextSize(14 * mTextScale);
         body.setTextColor(TXT);
-        body.setLineSpacing(dp(5), 1.0f);
+        body.setLineSpacing(dp(6), mLineSpacingScale);
         body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-        body.setPadding(dp(18), dp(12), dp(18), dp(12));
-        body.setMinHeight(dp(120));
+        body.setIncludeFontPadding(true);
+        body.setPadding(dp(18), dp(18), dp(18), dp(20));
+
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.setFillViewport(true);
+        scroll.setFillViewport(false);
+        scroll.setSmoothScrollingEnabled(true);
         scroll.setVerticalScrollBarEnabled(true);
-        scroll.setBackgroundColor(CARD);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setClipToPadding(false);
+        scroll.setBackground(round(CARD, 18));
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
-        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, dp(380)));
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("临时Root工具风险提示与使用须知")
+
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int noticeHeight = Math.min(dp(460), Math.max(dp(220), screenHeight - dp(280)));
+        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, noticeHeight));
+
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("临时 Root 工具风险提示")
                 .setView(scroll)
-                .setPositiveButton("我已阅读并理解，继续使用", (dialog, which) -> { })
-                .setNegativeButton("退出应用", (dialog, which) -> finish())
+                .setPositiveButton("我已阅读并理解，继续使用", (d, which) -> { })
+                .setNegativeButton("退出应用", (d, which) -> finish())
                 .setCancelable(false)
-                .show();
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                int screenWidth = getResources().getDisplayMetrics().widthPixels;
+                int dialogWidth = Math.min(dp(560), screenWidth - dp(32));
+                window.setLayout(dialogWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button negative = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+            if (positive != null) positive.setTextColor(ACCENT);
+            if (negative != null) negative.setTextColor(TXT_DIM);
+        });
+        dialog.show();
     }
 
 '''
