@@ -2182,6 +2182,8 @@ def upsert_style(name, parent, items):
         item.text = value
 
 upsert_style("UnlockMaterialTheme", parent_ref, [
+    ("android:windowActionBar", "false"),
+    ("android:windowNoTitle", "true"),
     ("android:actionBarStyle", "@style/UnlockMaterialActionBar"),
     ("android:windowLightStatusBar", "true"),
     ("android:statusBarColor", "#F1F2F8"),
