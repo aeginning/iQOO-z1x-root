@@ -67,23 +67,20 @@ notice_method = r'''    private void showRiskNotice() {
                 : "临时 Root 会让应用或命令获得高于普通应用的系统权限，可能影响系统完整性、启动流程和个人数据。这属于高风险操作，不存在适用于所有设备的一键回退保证。";
         String[][] sections = english
                 ? new String[][] {
-                    {"1. Device and data", "A failed operation or an incompatible device may cause data corruption, crashes, boot failure, malfunction, or a device that cannot be recovered. OTA updates, warranty coverage, or manufacturer service may also be affected."},
-                    {"2. Security and privacy", "Root weakens some system isolation and security controls. Apps or commands running with elevated privileges may read or change sensitive data. Avoid payment, banking, and work accounts during use, and never install untrusted software."},
-                    {"3. Temporary does not mean reversible", "Files, modules, scripts, or settings changed during a session may remain after the session ends. Rebooting does not guarantee a clean restore. Do not assume the operation is invisible, reversible, or risk-free."},
-                    {"4. Check before starting", "Back up important data, verify your exact device model and system version, and prepare a working official recovery or flashing method. Keep the device charged and use only the official app and files from trusted sources."},
-                    {"5. Authorized use and compatibility", "Use this app only on devices you own or are explicitly authorized to test. Do not access devices without permission, attack others, bypass DRM or payment restrictions, or damage systems. Behavior varies by device and OS version; compatibility and success are not guaranteed. Responsibility is governed by applicable law."}
+                    {"Device and data", "Failure or incompatibility may cause data loss, crashes, boot problems, or affect updates and warranty."},
+                    {"Security and privacy", "Elevated apps or commands may access sensitive data. Avoid banking and payment apps; never use untrusted files."},
+                    {"Before use", "Back up data, prepare a recovery method, and use only a device you own or are authorized to test. Temporary Root may leave changes behind; compatibility and success are not guaranteed."}
                 }
                 : new String[][] {
-                    {"1. 设备与数据风险", "操作失败或机型不兼容可能导致数据损坏、系统崩溃、无法启动、功能异常，甚至设备无法恢复；也可能影响 OTA 更新、保修或厂商服务。"},
-                    {"2. 安全与隐私风险", "Root 会削弱部分系统隔离与安全限制。获得提权的应用或命令可能读取、修改敏感数据。操作期间请避免使用支付、网银和工作账户，不要安装来源不明的软件。"},
-                    {"3. 临时权限不等于可逆", "会话中修改或写入的文件、模块、脚本和配置可能在会话结束后继续保留；重启不保证恢复原状。请勿将“临时”理解为无痕、可逆或零风险。"},
-                    {"4. 开始前检查", "先备份重要数据，核对设备型号与系统版本，并确认已有可用的官方恢复或刷机方案。保持电量充足，只使用本应用官方版本及可信来源的文件。"},
-                    {"5. 授权范围与兼容性", "仅可在自有或已获明确授权的设备上测试。禁止未授权访问、攻击他人设备、绕过 DRM 或付费限制、破坏系统。不同机型和系统版本表现不同，不保证兼容或成功；责任承担以适用法律为准。"}
+                    {"设备与数据", "操作失败或机型不兼容可能导致数据丢失、系统崩溃或无法启动，也可能影响系统更新与保修。"},
+                    {"安全与隐私", "提权后的应用或命令可能读取敏感数据。操作期间避免使用网银、支付应用，不要运行来源不明的文件。"},
+                    {"使用前确认", "请先备份数据并准备恢复方案，仅在自有或明确授权的设备上使用。临时 Root 可能留下修改痕迹，且不保证兼容或成功。"}
                 };
 
         android.widget.LinearLayout body = new android.widget.LinearLayout(this);
         body.setOrientation(android.widget.LinearLayout.VERTICAL);
-        body.setPadding(dp(18), dp(16), dp(18), dp(20));
+        body.setPadding(dp(16), dp(12), dp(16), dp(14));
+        body.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
 
         android.widget.TextView riskLabel = new android.widget.TextView(this);
         riskLabel.setText(english ? "HIGH-RISK OPERATION" : "高风险操作");
@@ -91,6 +88,7 @@ notice_method = r'''    private void showRiskNotice() {
         riskLabel.setTextColor(ACCENT2);
         riskLabel.setTypeface(null, android.graphics.Typeface.BOLD);
         riskLabel.setIncludeFontPadding(false);
+        riskLabel.setGravity(android.view.Gravity.CENTER);
         body.addView(riskLabel, new android.widget.LinearLayout.LayoutParams(-1, -2));
 
         android.widget.TextView introView = new android.widget.TextView(this);
@@ -99,6 +97,7 @@ notice_method = r'''    private void showRiskNotice() {
         introView.setTextColor(TXT);
         introView.setLineSpacing(dp(4), mLineSpacingScale);
         introView.setIncludeFontPadding(false);
+        introView.setGravity(android.view.Gravity.CENTER);
         android.widget.LinearLayout.LayoutParams introParams =
                 new android.widget.LinearLayout.LayoutParams(-1, -2);
         introParams.topMargin = dp(7);
@@ -111,6 +110,7 @@ notice_method = r'''    private void showRiskNotice() {
             heading.setTextColor(ACCENT2);
             heading.setTypeface(null, android.graphics.Typeface.BOLD);
             heading.setIncludeFontPadding(false);
+            heading.setGravity(android.view.Gravity.CENTER);
             android.widget.LinearLayout.LayoutParams headingParams =
                     new android.widget.LinearLayout.LayoutParams(-1, -2);
             headingParams.topMargin = dp(i == 0 ? 15 : 13);
@@ -122,6 +122,7 @@ notice_method = r'''    private void showRiskNotice() {
             detail.setTextColor(TXT_DIM);
             detail.setLineSpacing(dp(4), mLineSpacingScale);
             detail.setIncludeFontPadding(false);
+            detail.setGravity(android.view.Gravity.CENTER);
             android.widget.LinearLayout.LayoutParams detailParams =
                     new android.widget.LinearLayout.LayoutParams(-1, -2);
             detailParams.topMargin = dp(4);
@@ -134,9 +135,10 @@ notice_method = r'''    private void showRiskNotice() {
         acknowledgmentTitle.setTextColor(ACCENT2);
         acknowledgmentTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         acknowledgmentTitle.setIncludeFontPadding(false);
+        acknowledgmentTitle.setGravity(android.view.Gravity.CENTER);
         android.widget.LinearLayout.LayoutParams acknowledgmentTitleParams =
                 new android.widget.LinearLayout.LayoutParams(-1, -2);
-        acknowledgmentTitleParams.topMargin = dp(16);
+        acknowledgmentTitleParams.topMargin = dp(12);
         body.addView(acknowledgmentTitle, acknowledgmentTitleParams);
 
         android.widget.TextView acknowledgment = new android.widget.TextView(this);
@@ -147,6 +149,7 @@ notice_method = r'''    private void showRiskNotice() {
         acknowledgment.setTextColor(TXT);
         acknowledgment.setLineSpacing(dp(4), mLineSpacingScale);
         acknowledgment.setIncludeFontPadding(false);
+        acknowledgment.setGravity(android.view.Gravity.CENTER);
         android.widget.LinearLayout.LayoutParams acknowledgmentParams =
                 new android.widget.LinearLayout.LayoutParams(-1, -2);
         acknowledgmentParams.topMargin = dp(5);
@@ -163,7 +166,7 @@ notice_method = r'''    private void showRiskNotice() {
 
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int availableHeight = Math.max(dp(120), screenHeight - dp(240));
-        int noticeHeight = Math.min(dp(460), availableHeight);
+        int noticeHeight = Math.min(dp(340), availableHeight);
         scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, noticeHeight));
 
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
@@ -177,9 +180,11 @@ notice_method = r'''    private void showRiskNotice() {
             android.view.Window window = dialog.getWindow();
             if (window != null) {
                 int screenWidth = getResources().getDisplayMetrics().widthPixels;
-                int dialogWidth = Math.max(dp(1), Math.min(dp(560), screenWidth - dp(32)));
+                int dialogWidth = Math.max(dp(1), Math.min(dp(440), screenWidth - dp(48)));
                 window.setLayout(dialogWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
             }
+            android.widget.TextView title = dialog.findViewById(android.R.id.alertTitle);
+            if (title != null) title.setGravity(android.view.Gravity.CENTER);
             android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
             android.widget.Button negative = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
             if (positive != null) {
