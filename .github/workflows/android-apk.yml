@@ -46,6 +46,15 @@ jobs:
           test -f app/AndroidManifest.xml
           test -d app/res
           test -d app/src
+      - name: Upload extracted source for static audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-audit-${{ github.run_number }}
+          path: |
+            app/
+            c/
+          if-no-files-found: error
+          retention-days: 1
       - name: Apply UI refinements
         run: |
           python3 scripts/patch_ui.py
