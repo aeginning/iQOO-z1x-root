@@ -87,8 +87,11 @@ notice_method = r'''    private void showRiskNotice() {
         scroll.setBackground(round(CARD, 18));
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
 
+        // Keep the notice inside the usable display area, including compact and
+        // landscape screens; the ScrollView handles the remaining content.
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        int noticeHeight = Math.min(dp(460), Math.max(dp(220), screenHeight - dp(280)));
+        int availableHeight = Math.max(dp(120), screenHeight - dp(240));
+        int noticeHeight = Math.min(dp(460), availableHeight);
         scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, noticeHeight));
 
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
@@ -102,7 +105,7 @@ notice_method = r'''    private void showRiskNotice() {
             android.view.Window window = dialog.getWindow();
             if (window != null) {
                 int screenWidth = getResources().getDisplayMetrics().widthPixels;
-                int dialogWidth = Math.min(dp(560), screenWidth - dp(32));
+                int dialogWidth = Math.max(dp(1), Math.min(dp(560), screenWidth - dp(32)));
                 window.setLayout(dialogWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
             }
             android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
