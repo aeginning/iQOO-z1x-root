@@ -406,7 +406,7 @@ main.write_text(s, encoding="utf-8")
 
 # Remove the notification-listener service and register a private RemoteInput receiver.
 m = manifest.read_text(encoding="utf-8")
-m = re.sub(r'\s*<service\\b(?=[^>]*(?:android|ns[0-9]+):name="\\.PairCodeListener")[^>]*>.*?</service>', '', m, flags=re.S)
+m = re.sub(r'\s*<service\b(?=[^>]*(?:android|ns[0-9]+):name="\.PairCodeListener")[^>]*>.*?</service>', '', m, flags=re.S)
 if 'android.permission.POST_NOTIFICATIONS' not in m:
     m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
                   '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>')
