@@ -2137,6 +2137,8 @@ else:
 
 # Restyle the framework ActionBar and status bar with a dedicated app theme.
 import xml.etree.ElementTree as ET
+# Keep the Android namespace prefix stable: the pairing patch appends android:* attributes.
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 manifest_path = Path("app/AndroidManifest.xml")
 if not manifest_path.is_file():
     raise SystemExit("AndroidManifest.xml not found for ActionBar styling")
