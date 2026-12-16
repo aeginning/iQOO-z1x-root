@@ -57,7 +57,7 @@ if "refreshPermissionStatus();" not in s:
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
-s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\\n        getWindow().setStatusBarColor(0xFFF1F2F8);\\n        getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);\\n        try {", 1)
+s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        getWindow().setStatusBarColor(0xFFF1F2F8);\n        getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);\n        try {", 1)
 
 # Show the temporary-root safety notice on every fresh app entry.
 notice_method = r'''    private void showRiskNotice() {
