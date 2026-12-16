@@ -221,14 +221,14 @@ s = s.replace(run_end, run_end_new, 1)
 
 # Drain Shizuku stdout and stderr concurrently. Sequential pipe reads can
 # deadlock when the child fills stderr while the caller is waiting for stdout EOF.
-stream_helper = """    private void readShizukuStream(ParcelFileDescriptor descriptor, StringBuilder output, boolean isError) {
+stream_helper = r"""    private void readShizukuStream(ParcelFileDescriptor descriptor, StringBuilder output, boolean isError) {
         if (descriptor == null) return;
         try (java.io.BufferedReader reader = new java.io.BufferedReader(
                 new java.io.InputStreamReader(
                         new ParcelFileDescriptor.AutoCloseInputStream(descriptor), "UTF-8"))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                output.append(line).append('\\\\n');
+                output.append(line).append('\n');
                 say(isError ? "! " + line : line);
             }
         } catch (Throwable t) {
