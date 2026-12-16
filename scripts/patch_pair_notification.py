@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 
 root = Path("app")
 main = root / "src/com/unlock/tool/MainActivity.java"
@@ -81,7 +82,8 @@ replacement = r"""
                 .setCategory(android.app.Notification.CATEGORY_STATUS)
                 .setOngoing(true).setAutoCancel(false).addAction(action);
         nm.notify(PAIR_NOTIFICATION_ID, builder.build());
-        // Automatically remove the pairing-code notification after 30 seconds.
+        // Give the user enough time to switch back from Developer Options and submit the code.
+        // Keep the notification bounded so an abandoned code does not remain indefinitely.
         final long notificationToken = System.currentTimeMillis();
         getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
                 .putLong("pair_notification_token", notificationToken).apply();
@@ -93,7 +95,7 @@ replacement = r"""
                 if (manager != null) manager.cancel(PAIR_NOTIFICATION_ID);
                 prefs.edit().remove("pair_notification_token").apply();
             }
-        }, 30_000L);
+        }, 120_000L);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
@@ -400,24 +402,41 @@ s = re.sub(r"PairCodeListener\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
 main.write_text(s, encoding="utf-8")
 
-# Remove the notification-listener service and register a private RemoteInput receiver.
-m = manifest.read_text(encoding="utf-8")
-# patch_ui.py serializes the manifest with ElementTree. Ensure the literal
-# android: prefix used below is declared even if the source namespace was
-# emitted under a generated prefix or omitted as unused.
-if 'xmlns:android=' not in m:
-    m = m.replace('<manifest', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', 1)
-m = re.sub(r'\s*<service\b(?=[^>]*(?:android|ns[0-9]+):name="\.PairCodeListener")[^>]*>.*?</service>', '', m, flags=re.S)
-if 'android.permission.POST_NOTIFICATIONS' not in m:
-    m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
-                  '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>')
-receiver = """
-        <receiver android:name=".PairCodeReceiver" android:exported="false">
-            <intent-filter><action android:name="com.unlock.tool.SUBMIT_PAIR_CODE"/></intent-filter>
-        </receiver>
-"""
-m = m.replace('    </application>', receiver + '    </application>')
-manifest.write_text(m, encoding="utf-8")
+# Remove the old listener and register a private RemoteInput receiver.
+# Use XML APIs here: patch_ui.py and branding both serialize this manifest,
+# so exact-string insertion can silently miss Android permission declarations.
+ANDROID_URI = "http://schemas.android.com/apk/res/android"
+ANDROID = "{" + ANDROID_URI + "}"
+ET.register_namespace("android", ANDROID_URI)
+manifest_tree = ET.parse(manifest)
+manifest_root = manifest_tree.getroot()
+application = manifest_root.find("application")
+if application is None:
+    raise SystemExit("AndroidManifest.xml has no application element")
+
+for child in list(application):
+    component_name = child.get(ANDROID + "name", "")
+    if child.tag == "service" and component_name == ".PairCodeListener":
+        application.remove(child)
+    elif child.tag == "receiver" and component_name == ".PairCodeReceiver":
+        application.remove(child)
+
+if not any(permission.get(ANDROID + "name") == "android.permission.POST_NOTIFICATIONS"
+           for permission in manifest_root.findall("uses-permission")):
+    ET.SubElement(manifest_root, "uses-permission", {
+        ANDROID + "name": "android.permission.POST_NOTIFICATIONS"
+    })
+
+receiver = ET.SubElement(application, "receiver", {
+    ANDROID + "name": ".PairCodeReceiver",
+    ANDROID + "exported": "false",
+})
+intent_filter = ET.SubElement(receiver, "intent-filter")
+ET.SubElement(intent_filter, "action", {
+    ANDROID + "name": "com.unlock.tool.SUBMIT_PAIR_CODE"
+})
+ET.indent(manifest_tree, space="    ")
+manifest_tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
 receiver_src = r'''package com.unlock.tool;
 
@@ -463,6 +482,63 @@ old_permission_row = """        addMenuRow(appPermissions, "▧", "通知读取"
 # RemoteInput pairing-code notification on Android 13 and later.
 if old_permission_row in s:
     s = s.replace(old_permission_row, "", 1)
+# Avoid duplicate pair consumption when onNewIntent and onResume both fire
+# for the same RemoteInput handoff.
+pair_field = "    private volatile boolean mAdbRefreshRunning;"
+if s.count(pair_field) != 1:
+    raise SystemExit("Could not locate pairing refresh state field")
+s = s.replace(pair_field, pair_field + "\n    private volatile boolean mPairingInProgress;", 1)
+
+consume_start = s.find("    private void consumeSubmittedPairCode() {")
+consume_end = s.find("    private void refreshAdbShellConnection()", consume_start)
+if consume_start < 0 or consume_end < 0:
+    raise SystemExit("Could not locate consumeSubmittedPairCode block")
+consume_old = s[consume_start:consume_end]
+consume_new = """    private void consumeSubmittedPairCode() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PAIR_PREFS, MODE_PRIVATE);
+        String code = prefs.getString(PAIR_CODE_KEY, null);
+        if (code == null) {
+            if (!mPairingInProgress) refreshAdbShellConnection();
+            return;
+        }
+        if (mPairingInProgress) {
+            say("配对流程仍在进行，暂不启动第二个配对任务");
+            return;
+        }
+        prefs.edit().remove(PAIR_CODE_KEY).apply();
+        if (!code.matches("[0-9]{6}")) { say("配对码格式不正确，请输入系统显示的六位数字"); return; }
+        say("已收到配对码，正在发现无线调试配对端口");
+        doPair(code);
+    }
+
+"""
+s = s[:consume_start] + consume_new + s[consume_end:]
+
+# All early returns in doPair must clear the in-progress flag.
+pair_start = s.find("    private void doPair(final String code) {")
+pair_end = s.find("    private String findMdnsEndpoint", pair_start)
+if pair_start < 0 or pair_end < 0:
+    raise SystemExit("Could not locate doPair block")
+pair_block = s[pair_start:pair_end]
+pair_block = pair_block.replace(
+    "    private void doPair(final String code) {\n        mAdbShellReady = false;",
+    "    private void doPair(final String code) {\n        if (mPairingInProgress) return;\n        mPairingInProgress = true;\n        mAdbShellReady = false;",
+    1
+)
+pair_block = pair_block.replace(
+    "        new Thread(() -> {\n            String mode =",
+    "        new Thread(() -> {\n            try {\n            String mode =",
+    1
+)
+pair_block = pair_block.replace(
+    '        }, "wireless-pair").start();\n    }\n\n',
+    '            } finally {\n                mPairingInProgress = false;\n            }\n        }, "wireless-pair").start();\n    }\n\n',
+    1
+)
+if "mPairingInProgress = false;" not in pair_block:
+    raise SystemExit("Could not add doPair cleanup finally block")
+s = s[:pair_start] + pair_block + s[pair_end:]
+
 main.write_text(s, encoding="utf-8")
 
 # Guard against regressions.
@@ -473,4 +549,18 @@ for forbidden in ("PairCodeListener", "NotificationListenerService", "ACTION_NOT
         raise SystemExit("legacy notification-listener reference remains: " + forbidden + " :: " + " | ".join(lines[:8]))
 if "RemoteInput.Builder" not in combined or not (root / "src/com/unlock/tool/PairCodeReceiver.java").exists():
     raise SystemExit("RemoteInput notification implementation missing")
-print("RemoteInput pairing notification patch applied.")
+check_root = ET.parse(manifest).getroot()
+permission_names = [item.get(ANDROID + "name") for item in check_root.findall("uses-permission")]
+app_node = check_root.find("application")
+receiver_nodes = [item for item in app_node.findall("receiver")
+                  if item.get(ANDROID + "name") == ".PairCodeReceiver"] if app_node is not None else []
+if "android.permission.POST_NOTIFICATIONS" not in permission_names:
+    raise SystemExit("POST_NOTIFICATIONS permission missing from final manifest")
+if len(receiver_nodes) != 1 or receiver_nodes[0].get(ANDROID + "exported") != "false":
+    raise SystemExit("PairCodeReceiver manifest registration is missing or ambiguous")
+patched_main = main.read_text(encoding="utf-8")
+if "private volatile boolean mPairingInProgress;" not in patched_main:
+    raise SystemExit("Pairing concurrency guard is missing")
+if "if (!mPairingInProgress) refreshAdbShellConnection();" not in patched_main:
+    raise SystemExit("Pair reconnect guard is missing")
+print("RemoteInput pairing notification patch applied; POST_NOTIFICATIONS verified.")

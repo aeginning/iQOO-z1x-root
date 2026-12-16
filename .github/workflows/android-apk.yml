@@ -52,9 +52,15 @@ jobs:
       - name: Replace notification access with pairing input notification
         run: |
           python3 scripts/patch_pair_notification.py
+      - name: Apply runtime safety fixes
+        run: |
+          python3 scripts/patch_runtime_safety.py
       - name: Apply RE branding
         run: |
           python3 scripts/patch_branding.py
+      - name: Validate Android build inputs
+        run: |
+          python3 scripts/check_build_inputs.py
       - name: Build APK
         run: |
           chmod +x ./build.sh
