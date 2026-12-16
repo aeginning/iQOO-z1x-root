@@ -37,7 +37,6 @@
 
 1. 打开仓库的 **Actions** 页面。
 2. 选择 **Build Android APK**。
-3. 工作流支持手动触发；向 `main` 提交代码、向 `main` 发起 Pull Request，以及向 `main` 或 `feature/execution-scheme-picker` 推送代码时也会自动触发。
 4. 打开对应的运行记录，等待 Build、Sign 和 Upload 步骤完成。
 5. 在运行记录页面底部的 **Artifacts** 区域下载 APK。
 

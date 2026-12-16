@@ -6,11 +6,6 @@
 
 工作流文件：`.github/workflows/android-apk.yml`
 
-- 支持 `workflow_dispatch` 手动触发。
-- 向 `main` 发起 Pull Request 时自动触发。
-- 推送到 `main` 或 `feature/execution-scheme-picker` 时自动触发。
-- 在 Actions 页面选择 **Build Android APK → Run workflow** 可手动启动。
-
 打开仓库的 **Actions → Build Android APK**，进入运行记录查看步骤和日志。
 
 ## 配置签名密钥

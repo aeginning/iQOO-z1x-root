@@ -9,6 +9,8 @@ on:
     branches:
       - main
       - feature/execution-scheme-picker
+      - audit/fix-wireless-adb-ci
+      - feature/terminal-shell-no-root
 
 permissions:
   contents: read
