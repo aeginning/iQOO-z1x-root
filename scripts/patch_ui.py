@@ -735,7 +735,7 @@ new_method = r'''    private View buildUi() {
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(28));
+        content.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(28));
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -906,14 +906,19 @@ new_method = r'''    private View buildUi() {
             case "恢复预设": return "Restore preset";
             case "较小": return "Small";
             case "较大": return "Large";
+            case "更小": return "Smaller";
+            case "更大": return "Larger";
+            case "最大": return "Largest";
+            case "极紧凑": return "Extra compact";
+            case "极宽松": return "Extra spacious";
             case "特大": return "Extra large";
             case "超大": return "Maximum";
             case "文字行距": return "Line spacing";
-            case "独立控制说明文字和列表摘要的行间距。": return "Adjust paragraph and list-summary spacing independently.";
+            case "独立控制说明文字和列表摘要的行间距；提供五档比例。" : return "Adjust paragraph and list-summary spacing independently.";
             case "页面左右边距": return "Page side margins";
             case "窄边距": return "Narrow";
             case "宽边距": return "Wide";
-            case "调整首页、无线调试和关于页面的内容左右留白。": return "Adjust horizontal content margins on all main pages.";
+            case "调整首页、终端、无线调试、关于及主题设置页面的内容左右留白。": return "Adjust horizontal content margins on all main pages.";
             case "从较小到超大调整全局文字比例，包含标题、说明、按钮及终端日志。": return "Scale titles, descriptions, buttons and terminal logs from small to maximum.";
             case "通知权限设置": return "Notification settings";
             case "请允许本应用发送通知；配对码需要在本应用弹出的通知中手动输入。": return "Allow notifications, then enter the six-digit pairing code in this app's notification.";
@@ -1339,8 +1344,10 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         mHaptics = p.getBoolean("haptics", true);
         mHighContrast = p.getBoolean("high_contrast", false);
         mThemeCategory = p.getInt("theme_category", 0);
-        mTextScale = mTextSizeChoice == 0 ? 0.90f : (mTextSizeChoice == 1 ? 1.0f : (mTextSizeChoice == 2 ? 1.10f : (mTextSizeChoice == 3 ? 1.20f : 1.30f)));
-        mLineSpacingScale = mLineSpacingChoice == 0 ? 0.90f : (mLineSpacingChoice == 2 ? 1.15f : 1.0f);
+        mTextSizeChoice = Math.max(0, Math.min(6, mTextSizeChoice));
+        mLineSpacingChoice = Math.max(0, Math.min(4, mLineSpacingChoice));
+        mTextScale = 0.80f + mTextSizeChoice * 0.10f;
+        mLineSpacingScale = new float[]{0.80f, 0.90f, 1.0f, 1.15f, 1.30f}[mLineSpacingChoice];
         mPageInset = mPageInsetChoice == 0 ? 12f : (mPageInsetChoice == 2 ? 22f : 16f);
         mIconScale = mIconSizeChoice == 0 ? 0.88f : (mIconSizeChoice == 2 ? 1.16f : 1.0f);
         mCardRadius = mCardShapeChoice == 0 ? 16f : (mCardShapeChoice == 2 ? 30f : 24f);
@@ -1564,7 +1571,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(28));
+        content.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(28));
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -1732,11 +1739,11 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 break;
             case 2:
                 addThemeChoiceGroup(panel, "字体大小",
-                        new String[]{"较小", "标准", "较大", "特大", "超大"}, mTextSizeChoice,
+                        new String[]{"更小", "较小", "标准", "较大", "更大", "特大", "最大"}, mTextSizeChoice,
                         index -> saveThemeInt("text_size", index));
                 panel.addView(uiText("从较小到超大调整全局文字比例，包含标题、说明、按钮及终端日志。", 12, TXT_DIM, false));
                 addThemeChoiceGroup(panel, "文字行距",
-                        new String[]{"紧凑", "标准", "宽松"}, mLineSpacingChoice,
+                        new String[]{"极紧凑", "紧凑", "标准", "宽松", "极宽松"}, mLineSpacingChoice,
                         index -> saveThemeInt("line_spacing", index));
                 panel.addView(uiText("独立控制说明文字和列表摘要的行间距。", 12, TXT_DIM, false));
                 addThemeChoiceGroup(panel, "页面左右边距",
@@ -1824,9 +1831,11 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             option.setSelected(i == selected);
             option.setContentDescription(tr(options[i]));
             option.setGravity(Gravity.CENTER);
-            option.setPadding(dp(3), dp(8), dp(3), dp(8));
+            option.setPadding(dp(4), dp(9), dp(4), dp(9));
+            option.setMinHeight(dp(48));
+            option.setMaxLines(2);
             option.setBackground(round(i == selected ? ACCENT : CARD2, 15));
-            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(0, -2, 1f);
             optionLp.setMargins(dp(2), 0, dp(2), 0);
             row.addView(option, optionLp);
             option.setOnClickListener(v -> listener.onSelect(index));
