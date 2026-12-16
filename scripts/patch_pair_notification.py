@@ -462,9 +462,11 @@ old_permission_row = """        addMenuRow(appPermissions, "▧", "通知读取"
                     catch (Throwable t) { toast("无法打开通知读取设置"); }
                 });
 """
-if old_permission_row not in s:
-    raise SystemExit("About-page notification permission row not found")
-s = s.replace(old_permission_row, "", 1)
+# Remove only the obsolete notification-listener settings row. Keep the
+# newer app-notification-permission shortcut, which is required for the
+# RemoteInput pairing-code notification on Android 13 and later.
+if old_permission_row in s:
+    s = s.replace(old_permission_row, "", 1)
 main.write_text(s, encoding="utf-8")
 
 # Guard against regressions.
