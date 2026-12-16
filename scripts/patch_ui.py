@@ -88,7 +88,7 @@ notice_method = r'''    private void showRiskNotice() {
         android.widget.TextView riskLabel = new android.widget.TextView(this);
         riskLabel.setText(english ? "HIGH-RISK OPERATION" : "高风险操作");
         riskLabel.setTextSize(12.5f * mTextScale);
-        riskLabel.setTextColor(0xFFB3261E);
+        riskLabel.setTextColor(ACCENT2);
         riskLabel.setTypeface(null, android.graphics.Typeface.BOLD);
         riskLabel.setIncludeFontPadding(false);
         body.addView(riskLabel, new android.widget.LinearLayout.LayoutParams(-1, -2));
@@ -108,7 +108,7 @@ notice_method = r'''    private void showRiskNotice() {
             android.widget.TextView heading = new android.widget.TextView(this);
             heading.setText(sections[i][0]);
             heading.setTextSize(14f * mTextScale);
-            heading.setTextColor(TXT);
+            heading.setTextColor(ACCENT2);
             heading.setTypeface(null, android.graphics.Typeface.BOLD);
             heading.setIncludeFontPadding(false);
             android.widget.LinearLayout.LayoutParams headingParams =
@@ -131,7 +131,7 @@ notice_method = r'''    private void showRiskNotice() {
         android.widget.TextView acknowledgmentTitle = new android.widget.TextView(this);
         acknowledgmentTitle.setText(english ? "Before you continue" : "继续前请确认");
         acknowledgmentTitle.setTextSize(14f * mTextScale);
-        acknowledgmentTitle.setTextColor(TXT);
+        acknowledgmentTitle.setTextColor(ACCENT2);
         acknowledgmentTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         acknowledgmentTitle.setIncludeFontPadding(false);
         android.widget.LinearLayout.LayoutParams acknowledgmentTitleParams =
@@ -183,7 +183,7 @@ notice_method = r'''    private void showRiskNotice() {
             android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
             android.widget.Button negative = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
             if (positive != null) {
-                positive.setTextColor(0xFF2457B8);
+                positive.setTextColor(ACCENT);
                 positive.setTypeface(null, android.graphics.Typeface.BOLD);
             }
             if (negative != null) negative.setTextColor(TXT_DIM);
