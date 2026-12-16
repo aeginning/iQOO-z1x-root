@@ -242,20 +242,16 @@ if s.count(shout_anchor) != 1:
     raise SystemExit("Could not locate shOut for concurrent stream draining")
 s = s.replace(shout_anchor, stream_helper + shout_anchor, 1)
 
-streams_old = """            inPfd = rp.getInputStream();
-            errPfd = rp.getErrorStream();
-            java.io.BufferedReader r = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(
-                            new ParcelFileDescriptor.AutoCloseInputStream(inPfd), "UTF-8"));
-            String line;
-            while ((line = r.readLine()) != null) { sb.append(line).append('\\\\n'); say(line); }
-            java.io.BufferedReader e = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(
-                            new ParcelFileDescriptor.AutoCloseInputStream(errPfd), "UTF-8"));
-            while ((line = e.readLine()) != null) { sb.append(line).append('\\\\n'); say("! " + line); }
-            int rc = rp.waitFor();
-            if (rc != 0) say("(退出码 " + rc + ")");"""
-streams_new = """            inPfd = rp.getInputStream();
+stream_start_marker = "            inPfd = rp.getInputStream();"
+stream_end_marker = '            if (rc != 0) say("(退出码 " + rc + ")");'
+shout_start = s.find("    private String shOut(String cmd) {")
+stream_start = s.find(stream_start_marker, shout_start)
+stream_end = s.find(stream_end_marker, stream_start)
+if shout_start < 0 or stream_start < 0 or stream_end < 0:
+    raise SystemExit("Could not locate Shizuku stream block in shOut")
+if s.find(stream_start_marker, stream_start + 1) >= 0:
+    raise SystemExit("Ambiguous Shizuku stdout stream block")
+streams_new = r"""            inPfd = rp.getInputStream();
             errPfd = rp.getErrorStream();
             final ParcelFileDescriptor stdoutDescriptor = inPfd;
             final ParcelFileDescriptor stderrDescriptor = errPfd;
@@ -272,9 +268,9 @@ streams_new = """            inPfd = rp.getInputStream();
             stderrReader.join();
             sb.append(stdout).append(stderr);
             if (rc != 0) say("(退出码 " + rc + ")");"""
-if s.count(streams_old) != 1:
-    raise SystemExit(f"Expected one sequential Shizuku stream reader, found {s.count(streams_old)}")
-s = s.replace(streams_old, streams_new, 1)
+s = s[:stream_start] + streams_new + s[stream_end + len(stream_end_marker):]
+
+
 
 # Postconditions: stop rather than silently leaving a half-applied patch.
 checks = (
