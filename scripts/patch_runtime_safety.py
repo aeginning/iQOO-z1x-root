@@ -146,12 +146,87 @@ s = s.replace(local_start, """            Process p = builder.start();
             enforceAdbTimeout(p, 45_000L, "本机 ADB");
             java.io.BufferedReader r""", 1)
 
+
+# Keep terminal output bounded and rotate the persistent log before it grows
+# without limit. Serializing say() also prevents overlapping append writes.
+say_signature = "    private void say(String s) {"
+if s.count(say_signature) != 1:
+    raise SystemExit("Could not locate say() for log hardening")
+s = s.replace(say_signature, "    private synchronized void say(String s) {", 1)
+
+log_anchor = """            if (mLogFile != null) {
+                SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.US);"""
+log_replacement = """            if (mLogFile != null) {
+                if (mLogFile.length() > 1024L * 1024L) {
+                    File rotated = new File(mLogFile.getParentFile(), "unlock.log.1");
+                    if (rotated.exists() && !rotated.delete()) {
+                        try (FileOutputStream truncate = new FileOutputStream(mLogFile, false)) { }
+                    } else if (!mLogFile.renameTo(rotated)) {
+                        try (FileOutputStream truncate = new FileOutputStream(mLogFile, false)) { }
+                    }
+                }
+                SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.US);"""
+if s.count(log_anchor) != 1:
+    raise SystemExit("Could not locate log file append block")
+s = s.replace(log_anchor, log_replacement, 1)
+
+buffer_anchor = """            mBuf.append(s).append('\\n');
+            if (mLog != null) mLog.setText(mBuf.toString());"""
+buffer_replacement = """            mBuf.append(s).append('\\n');
+            if (mBuf.length() > 128 * 1024) {
+                int trimStart = mBuf.length() - 96 * 1024;
+                int newline = mBuf.indexOf("\\n", trimStart);
+                if (newline >= 0) mBuf.delete(0, newline + 1);
+            }
+            if (mLog != null) mLog.setText(mBuf.toString());"""
+if s.count(buffer_anchor) != 1:
+    raise SystemExit("Could not locate in-memory log buffer append")
+s = s.replace(buffer_anchor, buffer_replacement, 1)
+
+# Prevent concurrent terminal requests from overwriting the rootd command file.
+if "private volatile boolean mCommandRunning;" not in s:
+    run_anchor = "    private void runCmd() {"
+    if s.count(run_anchor) != 1:
+        raise SystemExit("Could not locate runCmd for concurrency guard")
+    s = s.replace(run_anchor, "    private volatile boolean mCommandRunning;\\n\\n" + run_anchor, 1)
+run_header = """    private void runCmd() {
+        final String c = mCmd.getText().toString().trim();"""
+run_header_new = """    private void runCmd() {
+        if (mCommandRunning) { say("上一条命令仍在执行，请稍候"); return; }
+        final String c = mCmd.getText().toString().trim();"""
+if s.count(run_header) != 1:
+    raise SystemExit("Could not locate runCmd header")
+s = s.replace(run_header, run_header_new, 1)
+run_start = """        final boolean useRoot = mRootSw != null && mRootSw.isChecked();
+        new Thread(() -> {"""
+run_start_new = """        final boolean useRoot = mRootSw != null && mRootSw.isChecked();
+        mCommandRunning = true;
+        if (mRunBtn != null) mRunBtn.setEnabled(false);
+        new Thread(() -> {"""
+if s.count(run_start) != 1:
+    raise SystemExit("Could not locate runCmd worker start")
+s = s.replace(run_start, run_start_new, 1)
+run_end = """            } catch (Throwable t) { say("执行失败: " + t); }
+        }, "cmd").start();"""
+run_end_new = """            } catch (Throwable t) { say("执行失败: " + t); }
+            finally {
+                mCommandRunning = false;
+                mUI.post(() -> { if (mRunBtn != null) mRunBtn.setEnabled(true); });
+            }
+        }, "cmd").start();"""
+if s.count(run_end) != 1:
+    raise SystemExit("Could not locate runCmd worker completion")
+s = s.replace(run_end, run_end_new, 1)
+
 # Postconditions: stop rather than silently leaving a half-applied patch.
 checks = (
     "if (koName == null) {",
     'String completion = "__ROOT_CMD_DONE_" + requestId + "__";',
     'enforceAdbTimeout(process, 45_000L, "ADB");',
     'enforceAdbTimeout(p, 45_000L, "本机 ADB");',
+    "private synchronized void say(String s) {",
+    "private volatile boolean mCommandRunning;",
+    'if (mLogFile.length() > 1024L * 1024L)',
     "super.onResume();\n        refreshPermissionStatus();",
 )
 for check in checks:
