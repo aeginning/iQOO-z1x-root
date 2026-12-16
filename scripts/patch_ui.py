@@ -61,29 +61,96 @@ s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearance
 
 # Show the temporary-root safety notice on every fresh app entry.
 notice_method = r'''    private void showRiskNotice() {
-        String notice = isEnglish() ? "This app is intended for temporary privilege-escalation testing or research on devices you own or are explicitly authorized to use. Temporary root is not invisible or completely safe. Read and understand the following before continuing:\n\n"
-                + "1. Risk of damage: Temporary privilege escalation may cause data loss, system crashes, boot loops, malfunction, failed OTA updates, warranty or service-term issues, and, in extreme cases, an unrecoverable device.\n\n"
-                + "2. Reduced security: Security protections may be weakened while elevated. Malicious apps could gain access to sensitive permissions. Install only trusted apps and avoid signing in to payment, banking, or enterprise accounts.\n\n"
-                + "3. Temporary does not mean reversible: Files, modules, or settings changed during a session may remain. Rebooting does not guarantee complete cleanup. This app makes no promise of zero residue, zero risk, or 100% success.\n\n"
-                + "4. Before use: Back up important data, confirm an official recovery or flashing method, keep the device charged, disable unnecessary sensitive accounts, and use only an official copy of this app.\n\n"
-                + "5. Prohibited use: Do not use this app for unauthorized access, DRM or payment circumvention, attacks on others' devices, distributing exploits, or damaging systems. Use only devices you own or are authorized to test.\n\n"
-                + "6. Compatibility and responsibility: Compatibility varies by device and system version; success is not guaranteed. You are responsible for risks arising from use to the extent permitted by law. Developers remain responsible where applicable law does not permit exclusion of liability.\n\n"
-                + "Acknowledgment: I have read and understood these risks, understand that temporary root may damage the device or cause data loss, and choose to proceed only on a device I own or am authorized to use." : "本应用用于在您自有或已获明确授权的设备上进行临时提权测试/研究。临时Root并非“无痕”或“绝对安全”，使用前请完整阅读并确认：\n\n"
-                + "1. 风险自担：临时提权可能造成数据丢失、系统崩溃、无限重启、功能异常、OTA失败、保修/服务条款失效，极端情况下设备无法恢复。\n\n"
-                + "2. 安全降级：提权期间系统安全策略可能被放宽，恶意应用可能借机获取敏感权限。请仅安装可信应用，避免登录支付、银行、企业账户。\n\n"
-                + "3. “临时”不等于可逆：会话中修改的文件、模块、配置可能残留；重启不保证完全清除。本应用不承诺“无残留、无风险、100%成功”。\n\n"
-                + "4. 使用前提：先备份重要数据，确认官方恢复/刷机方式，保持电量充足，关闭不必要的敏感账户；仅使用本应用官方渠道版本。\n\n"
-                + "5. 禁止行为：不得用于非法访问、绕过DRM/付费、攻击他人设备、传播漏洞利用或破坏他人系统；不得在非授权设备上使用。\n\n"
-                + "6. 兼容性与责任：不同机型/系统版本差异大，本应用不保证兼容性和成功率。因使用本应用产生的直接或间接损失，由使用者自行承担；开发者仅在法律允许范围内承担责任。\n\n"
-                + "确认：我已阅读并理解上述风险，知晓临时Root可能造成设备损坏和数据丢失，并自愿在自有/授权设备上使用。";
-        android.widget.TextView body = new android.widget.TextView(this);
-        body.setText(notice);
-        body.setTextSize(14 * mTextScale);
-        body.setTextColor(TXT);
-        body.setLineSpacing(dp(6), mLineSpacingScale);
-        body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-        body.setIncludeFontPadding(true);
-        body.setPadding(dp(18), dp(18), dp(18), dp(20));
+        boolean english = isEnglish();
+        String intro = english
+                ? "Temporary Root can grant system-level access and may affect system integrity, startup behavior, and personal data. This is a high-risk operation; there is no universal one-tap rollback."
+                : "临时 Root 会让应用或命令获得高于普通应用的系统权限，可能影响系统完整性、启动流程和个人数据。这属于高风险操作，不存在适用于所有设备的一键回退保证。";
+        String[][] sections = english
+                ? new String[][] {
+                    {"1. Device and data", "A failed operation or an incompatible device may cause data corruption, crashes, boot failure, malfunction, or a device that cannot be recovered. OTA updates, warranty coverage, or manufacturer service may also be affected."},
+                    {"2. Security and privacy", "Root weakens some system isolation and security controls. Apps or commands running with elevated privileges may read or change sensitive data. Avoid payment, banking, and work accounts during use, and never install untrusted software."},
+                    {"3. Temporary does not mean reversible", "Files, modules, scripts, or settings changed during a session may remain after the session ends. Rebooting does not guarantee a clean restore. Do not assume the operation is invisible, reversible, or risk-free."},
+                    {"4. Check before starting", "Back up important data, verify your exact device model and system version, and prepare a working official recovery or flashing method. Keep the device charged and use only the official app and files from trusted sources."},
+                    {"5. Authorized use and compatibility", "Use this app only on devices you own or are explicitly authorized to test. Do not access devices without permission, attack others, bypass DRM or payment restrictions, or damage systems. Behavior varies by device and OS version; compatibility and success are not guaranteed. Responsibility is governed by applicable law."}
+                }
+                : new String[][] {
+                    {"1. 设备与数据风险", "操作失败或机型不兼容可能导致数据损坏、系统崩溃、无法启动、功能异常，甚至设备无法恢复；也可能影响 OTA 更新、保修或厂商服务。"},
+                    {"2. 安全与隐私风险", "Root 会削弱部分系统隔离与安全限制。获得提权的应用或命令可能读取、修改敏感数据。操作期间请避免使用支付、网银和工作账户，不要安装来源不明的软件。"},
+                    {"3. 临时权限不等于可逆", "会话中修改或写入的文件、模块、脚本和配置可能在会话结束后继续保留；重启不保证恢复原状。请勿将“临时”理解为无痕、可逆或零风险。"},
+                    {"4. 开始前检查", "先备份重要数据，核对设备型号与系统版本，并确认已有可用的官方恢复或刷机方案。保持电量充足，只使用本应用官方版本及可信来源的文件。"},
+                    {"5. 授权范围与兼容性", "仅可在自有或已获明确授权的设备上测试。禁止未授权访问、攻击他人设备、绕过 DRM 或付费限制、破坏系统。不同机型和系统版本表现不同，不保证兼容或成功；责任承担以适用法律为准。"}
+                };
+
+        android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+        body.setOrientation(android.widget.LinearLayout.VERTICAL);
+        body.setPadding(dp(18), dp(16), dp(18), dp(20));
+
+        android.widget.TextView riskLabel = new android.widget.TextView(this);
+        riskLabel.setText(english ? "HIGH-RISK OPERATION" : "高风险操作");
+        riskLabel.setTextSize(12.5f * mTextScale);
+        riskLabel.setTextColor(0xFFB3261E);
+        riskLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        riskLabel.setIncludeFontPadding(false);
+        body.addView(riskLabel, new android.widget.LinearLayout.LayoutParams(-1, -2));
+
+        android.widget.TextView introView = new android.widget.TextView(this);
+        introView.setText(intro);
+        introView.setTextSize(14f * mTextScale);
+        introView.setTextColor(TXT);
+        introView.setLineSpacing(dp(4), mLineSpacingScale);
+        introView.setIncludeFontPadding(false);
+        android.widget.LinearLayout.LayoutParams introParams =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        introParams.topMargin = dp(7);
+        body.addView(introView, introParams);
+
+        for (int i = 0; i < sections.length; i++) {
+            android.widget.TextView heading = new android.widget.TextView(this);
+            heading.setText(sections[i][0]);
+            heading.setTextSize(14f * mTextScale);
+            heading.setTextColor(TXT);
+            heading.setTypeface(null, android.graphics.Typeface.BOLD);
+            heading.setIncludeFontPadding(false);
+            android.widget.LinearLayout.LayoutParams headingParams =
+                    new android.widget.LinearLayout.LayoutParams(-1, -2);
+            headingParams.topMargin = dp(i == 0 ? 15 : 13);
+            body.addView(heading, headingParams);
+
+            android.widget.TextView detail = new android.widget.TextView(this);
+            detail.setText(sections[i][1]);
+            detail.setTextSize(13.5f * mTextScale);
+            detail.setTextColor(TXT_DIM);
+            detail.setLineSpacing(dp(4), mLineSpacingScale);
+            detail.setIncludeFontPadding(false);
+            android.widget.LinearLayout.LayoutParams detailParams =
+                    new android.widget.LinearLayout.LayoutParams(-1, -2);
+            detailParams.topMargin = dp(4);
+            body.addView(detail, detailParams);
+        }
+
+        android.widget.TextView acknowledgmentTitle = new android.widget.TextView(this);
+        acknowledgmentTitle.setText(english ? "Before you continue" : "继续前请确认");
+        acknowledgmentTitle.setTextSize(14f * mTextScale);
+        acknowledgmentTitle.setTextColor(TXT);
+        acknowledgmentTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        acknowledgmentTitle.setIncludeFontPadding(false);
+        android.widget.LinearLayout.LayoutParams acknowledgmentTitleParams =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        acknowledgmentTitleParams.topMargin = dp(16);
+        body.addView(acknowledgmentTitle, acknowledgmentTitleParams);
+
+        android.widget.TextView acknowledgment = new android.widget.TextView(this);
+        acknowledgment.setText(english
+                ? "I have read and understood these risks, have backed up important data and prepared a recovery method, and will use this app only on a device I own or am authorized to test."
+                : "我已阅读并理解以上风险，已备份重要数据并准备恢复方案，且只会在自有或已获授权的设备上使用本应用。");
+        acknowledgment.setTextSize(13.5f * mTextScale);
+        acknowledgment.setTextColor(TXT);
+        acknowledgment.setLineSpacing(dp(4), mLineSpacingScale);
+        acknowledgment.setIncludeFontPadding(false);
+        android.widget.LinearLayout.LayoutParams acknowledgmentParams =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        acknowledgmentParams.topMargin = dp(5);
+        body.addView(acknowledgment, acknowledgmentParams);
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.setFillViewport(false);
@@ -94,18 +161,16 @@ notice_method = r'''    private void showRiskNotice() {
         scroll.setBackground(round(CARD, 18));
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
 
-        // Keep the notice inside the usable display area, including compact and
-        // landscape screens; the ScrollView handles the remaining content.
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int availableHeight = Math.max(dp(120), screenHeight - dp(240));
         int noticeHeight = Math.min(dp(460), availableHeight);
         scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, noticeHeight));
 
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle(isEnglish() ? "Temporary Root Risk Notice" : "临时 Root 工具风险提示")
+                .setTitle(english ? "Temporary Root Risk Notice" : "临时 Root 风险告知")
                 .setView(scroll)
-                .setPositiveButton(isEnglish() ? "I have read and understand; continue" : "我已阅读并理解，继续使用", (d, which) -> { })
-                .setNegativeButton(isEnglish() ? "Exit app" : "退出应用", (d, which) -> finish())
+                .setPositiveButton(english ? "I understand; continue" : "我已了解风险，继续", (d, which) -> { })
+                .setNegativeButton(english ? "Exit app" : "退出应用", (d, which) -> finish())
                 .setCancelable(false)
                 .create();
         dialog.setOnShowListener(ignored -> {
@@ -117,14 +182,16 @@ notice_method = r'''    private void showRiskNotice() {
             }
             android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
             android.widget.Button negative = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
-            if (positive != null) positive.setTextColor(ACCENT);
+            if (positive != null) {
+                positive.setTextColor(0xFF2457B8);
+                positive.setTypeface(null, android.graphics.Typeface.BOLD);
+            }
             if (negative != null) negative.setTextColor(TXT_DIM);
         });
         dialog.show();
     }
 
-'''
-elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
+'''elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
         android.widget.TextView body = new android.widget.TextView(this);
         body.setText(isEnglish()
                 ? "Privilege escalation is about to start. It may cause data loss, system instability, boot loops, malfunction, or an unrecoverable device. Temporary privilege escalation does not guarantee that no changes remain. Confirm that important data is backed up and that you are using a device you own or are explicitly authorized to use.\n\nRead this notice and wait 3 seconds. Press Confirm again afterward to start."
