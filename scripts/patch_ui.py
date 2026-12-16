@@ -669,7 +669,7 @@ new_method = r'''    private View buildUi() {
             mNavItems[i].setSelected(i == index);
             mNavItems[i].setContentDescription(mNavLabels[i].getText());
         }
-        if (!alreadyVisible) animatePageIn(mPages[index]);
+        // A page can remain VISIBLE after its outgoing animation has faded it to alpha 0.\n        // Re-enter it when selection returns during or after that transition.\n        if (!alreadyVisible || mPages[index].getAlpha() < 0.99f\n                || Math.abs(mPages[index].getTranslationY()) > 1f) {\n            animatePageIn(mPages[index]);\n        }
     }
 
     private void addPageTitle(LinearLayout page, String title) {
