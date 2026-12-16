@@ -20,6 +20,10 @@ replacement = r"""
 
     private void grabPair() { startPairFlow(); }
 
+    private boolean ensureAdb() {
+        return ensureLocalAdb();
+    }
+
     private void startPairFlow() {
         getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
                 .putString("pair_mode", "direct").remove(PAIR_CODE_KEY).apply();
