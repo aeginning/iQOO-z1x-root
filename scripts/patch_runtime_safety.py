@@ -221,6 +221,11 @@ root_helpers = r"""    private String runRootDaemonCommand(String command) throw
     }
 """
 
+root_anchor = "    private void runCmd() {"
+if s.count(root_anchor) != 1:
+    raise SystemExit("Could not locate runCmd for root command helpers")
+s = s.replace(root_anchor, root_helpers + root_anchor, 1)
+
 # Prevent concurrent terminal requests from overwriting the rootd command file.
 if "private volatile boolean mCommandRunning;" not in s:
     run_anchor = "    private void runCmd() {"
