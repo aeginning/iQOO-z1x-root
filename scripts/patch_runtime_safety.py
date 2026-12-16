@@ -219,6 +219,7 @@ root_helpers = r"""    private String runRootDaemonCommand(String command) throw
         }
         return output.toString();
     }
+"""
 
 # Prevent concurrent terminal requests from overwriting the rootd command file.
 if "private volatile boolean mCommandRunning;" not in s:
