@@ -1320,7 +1320,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void loadAppearancePrefs() {
         android.content.SharedPreferences p = getSharedPreferences("ui_preferences", MODE_PRIVATE);
-        mExecutionScheme = p.getInt("execution_scheme", 0);
+        int savedExecutionScheme = p.getInt("execution_scheme", 0);
+        mExecutionScheme = savedExecutionScheme == 1 ? 1 : 0;
         mThemeMode = p.getInt("theme_mode", 0);
         mThemeColor = p.getInt("theme_color", 0);
         mPaletteStyle = p.getInt("palette_style", 0);
@@ -2063,10 +2064,7 @@ for old, new in helper_changes:
 state_old = """            mStateLine.setText(s);
             mStateLine.setTextColor(color);"""
 state_new = """            mStateLine.setText(s);
-            mStateLine.setTextColor(color);
-            if (mRootState != null) {
-
-            }"""
+            mStateLine.setTextColor(color);"""
 if s.count(state_old) != 1:
     raise SystemExit("Could not locate setState body")
 s = s.replace(state_old, state_new, 1)
