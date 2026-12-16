@@ -2135,58 +2135,65 @@ if build_path.is_file():
 else:
     raise SystemExit("build.sh not found after source extraction")
 
-# Restyle the framework ActionBar and status bar to match the light Material surface.
+# Restyle the framework ActionBar and status bar with a dedicated app theme.
 import xml.etree.ElementTree as ET
 manifest_path = Path("app/AndroidManifest.xml")
 if not manifest_path.is_file():
     raise SystemExit("AndroidManifest.xml not found for ActionBar styling")
-manifest_root = ET.parse(str(manifest_path)).getroot()
+manifest_tree = ET.parse(str(manifest_path))
+manifest_root = manifest_tree.getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
-theme_ref = None
-for node in manifest_root.iter():
-    if node.tag in ("application", "activity", "activity-alias") and node.attrib.get(android_ns + "theme"):
-        theme_ref = node.attrib.get(android_ns + "theme")
-        if node.tag != "application":
-            break
-if not theme_ref or not theme_ref.startswith("@style/"):
-    raise SystemExit("Could not resolve the app Activity theme for ActionBar styling")
-theme_name = theme_ref.split("/", 1)[1]
-theme_file = None
-for values_dir in Path("app/res").glob("values*"):
-    for resource_file in values_dir.glob("*.xml"):
-        raw = resource_file.read_text(encoding="utf-8")
-        pattern = re.compile(r'(<style\b(?=[^>]*\bname=["\']' + re.escape(theme_name) + r'["\'])[^>]*>)(.*?)(</style>)', re.S)
-        match = pattern.search(raw)
-        if not match:
-            continue
-        body = match.group(2)
-        additions = []
-        if 'name="android:actionBarStyle"' not in body:
-            additions.append('    <item name="android:actionBarStyle">@style/UnlockMaterialActionBar</item>')
-        if 'name="android:windowLightStatusBar"' not in body:
-            additions.append('    <item name="android:windowLightStatusBar">true</item>')
-        if 'name="android:statusBarColor"' not in body:
-            additions.append('    <item name="android:statusBarColor">#F1F2F8</item>')
-        raw = raw[:match.start(2)] + body + ("\n" + "\n".join(additions) + "\n" if additions else "") + raw[match.end(2):]
-        if "UnlockMaterialActionBar" not in raw:
-            raw = raw.replace("</resources>", '''
-    <style name="UnlockMaterialActionBar" parent="@android:style/Widget.Material.Light.ActionBar">
-        <item name="android:background">#F1F2F8</item>
-        <item name="android:titleTextStyle">@style/UnlockMaterialActionBarTitle</item>
-        <item name="android:elevation">0dp</item>
-        <item name="android:height">64dp</item>
-    </style>
-    <style name="UnlockMaterialActionBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
-        <item name="android:textColor">#20232B</item>
-        <item name="android:textSize">20sp</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-</resources>''')
-        resource_file.write_text(raw, encoding="utf-8")
-        theme_file = resource_file
-        break
-    if theme_file:
-        break
-if not theme_file:
-    raise SystemExit("Could not find the Activity theme style resource: " + theme_name)
+app_node = manifest_root.find("application")
+if app_node is None:
+    raise SystemExit("AndroidManifest.xml has no application element")
+# Preserve the existing theme as the parent when possible. The source project
+# may rely on the platform default and omit an explicit theme altogether.
+parent_theme = app_node.attrib.get(android_ns + "theme", "@android:style/Theme.Material.Light")
+if parent_theme.startswith("@style/"):
+    parent_name = parent_theme.split("/", 1)[1]
+    parent_ref = "@style/" + parent_name
+else:
+    parent_ref = parent_theme
+app_node.set(android_ns + "theme", "@style/UnlockMaterialTheme")
+manifest_tree.write(str(manifest_path), encoding="utf-8", xml_declaration=True)
+
+values_dir = Path("app/res/values")
+values_dir.mkdir(parents=True, exist_ok=True)
+styles_path = values_dir / "styles.xml"
+if styles_path.exists():
+    styles_tree = ET.parse(str(styles_path))
+    styles_root = styles_tree.getroot()
+else:
+    styles_root = ET.Element("resources")
+    styles_tree = ET.ElementTree(styles_root)
+
+def upsert_style(name, parent, items):
+    node = next((x for x in styles_root.findall("style") if x.attrib.get("name") == name), None)
+    if node is None:
+        node = ET.SubElement(styles_root, "style", {"name": name, "parent": parent})
+    else:
+        node.set("parent", parent)
+    for key, value in items:
+        item = next((x for x in node.findall("item") if x.attrib.get("name") == key), None)
+        if item is None:
+            item = ET.SubElement(node, "item", {"name": key})
+        item.text = value
+
+upsert_style("UnlockMaterialTheme", parent_ref, [
+    ("android:actionBarStyle", "@style/UnlockMaterialActionBar"),
+    ("android:windowLightStatusBar", "true"),
+    ("android:statusBarColor", "#F1F2F8"),
+])
+upsert_style("UnlockMaterialActionBar", "@android:style/Widget.Material.Light.ActionBar", [
+    ("android:background", "#F1F2F8"),
+    ("android:titleTextStyle", "@style/UnlockMaterialActionBarTitle"),
+    ("android:elevation", "0dp"),
+    ("android:height", "64dp"),
+])
+upsert_style("UnlockMaterialActionBarTitle", "@android:style/TextAppearance.Material.Widget.ActionBar.Title", [
+    ("android:textColor", "#20232B"),
+    ("android:textSize", "20sp"),
+    ("android:fontFamily", "sans"),
+])
+styles_tree.write(str(styles_path), encoding="utf-8", xml_declaration=True)
 print("Light Material ActionBar and high-contrast status bar styling applied.")
