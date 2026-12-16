@@ -136,14 +136,14 @@ adb_start = """            Process process = builder.start();
 if s.count(adb_start) != 1:
     raise SystemExit("Could not locate adbExec process start")
 s = s.replace(adb_start, """            Process process = builder.start();
-    'enforceAdbTimeout(process, 45_000L, "ADB");',
+            enforceAdbTimeout(process, 45_000L, "ADB");
             try (java.io.BufferedReader reader""", 1)
 local_start = """            Process p = builder.start();
             java.io.BufferedReader r"""
 if s.count(local_start) != 1:
     raise SystemExit("Could not locate localAdbOut process start")
 s = s.replace(local_start, """            Process p = builder.start();
-    'enforceAdbTimeout(p, 45_000L, "本机 ADB");',
+            enforceAdbTimeout(p, 45_000L, "本机 ADB");
             java.io.BufferedReader r""", 1)
 
 # Postconditions: stop rather than silently leaving a half-applied patch.
