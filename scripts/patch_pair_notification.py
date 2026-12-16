@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 
 root = Path("app")
 main = root / "src/com/unlock/tool/MainActivity.java"
@@ -400,24 +401,41 @@ s = re.sub(r"PairCodeListener\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
 main.write_text(s, encoding="utf-8")
 
-# Remove the notification-listener service and register a private RemoteInput receiver.
-m = manifest.read_text(encoding="utf-8")
-# patch_ui.py serializes the manifest with ElementTree. Ensure the literal
-# android: prefix used below is declared even if the source namespace was
-# emitted under a generated prefix or omitted as unused.
-if 'xmlns:android=' not in m:
-    m = m.replace('<manifest', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', 1)
-m = re.sub(r'\s*<service\b(?=[^>]*(?:android|ns[0-9]+):name="\.PairCodeListener")[^>]*>.*?</service>', '', m, flags=re.S)
-if 'android.permission.POST_NOTIFICATIONS' not in m:
-    m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
-                  '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>')
-receiver = """
-        <receiver android:name=".PairCodeReceiver" android:exported="false">
-            <intent-filter><action android:name="com.unlock.tool.SUBMIT_PAIR_CODE"/></intent-filter>
-        </receiver>
-"""
-m = m.replace('    </application>', receiver + '    </application>')
-manifest.write_text(m, encoding="utf-8")
+# Remove the old listener and register a private RemoteInput receiver.
+# Use XML APIs here: patch_ui.py and branding both serialize this manifest,
+# so exact-string insertion can silently miss Android permission declarations.
+ANDROID_URI = "http://schemas.android.com/apk/res/android"
+ANDROID = "{" + ANDROID_URI + "}"
+ET.register_namespace("android", ANDROID_URI)
+manifest_tree = ET.parse(manifest)
+manifest_root = manifest_tree.getroot()
+application = manifest_root.find("application")
+if application is None:
+    raise SystemExit("AndroidManifest.xml has no application element")
+
+for child in list(application):
+    component_name = child.get(ANDROID + "name", "")
+    if child.tag == "service" and component_name == ".PairCodeListener":
+        application.remove(child)
+    elif child.tag == "receiver" and component_name == ".PairCodeReceiver":
+        application.remove(child)
+
+if not any(permission.get(ANDROID + "name") == "android.permission.POST_NOTIFICATIONS"
+           for permission in manifest_root.findall("uses-permission")):
+    ET.SubElement(manifest_root, "uses-permission", {
+        ANDROID + "name": "android.permission.POST_NOTIFICATIONS"
+    })
+
+receiver = ET.SubElement(application, "receiver", {
+    ANDROID + "name": ".PairCodeReceiver",
+    ANDROID + "exported": "false",
+})
+intent_filter = ET.SubElement(receiver, "intent-filter")
+ET.SubElement(intent_filter, "action", {
+    ANDROID + "name": "com.unlock.tool.SUBMIT_PAIR_CODE"
+})
+ET.indent(manifest_tree, space="    ")
+manifest_tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
 receiver_src = r'''package com.unlock.tool;
 
@@ -473,4 +491,13 @@ for forbidden in ("PairCodeListener", "NotificationListenerService", "ACTION_NOT
         raise SystemExit("legacy notification-listener reference remains: " + forbidden + " :: " + " | ".join(lines[:8]))
 if "RemoteInput.Builder" not in combined or not (root / "src/com/unlock/tool/PairCodeReceiver.java").exists():
     raise SystemExit("RemoteInput notification implementation missing")
-print("RemoteInput pairing notification patch applied.")
+check_root = ET.parse(manifest).getroot()
+permission_names = [item.get(ANDROID + "name") for item in check_root.findall("uses-permission")]
+app_node = check_root.find("application")
+receiver_nodes = [item for item in app_node.findall("receiver")
+                  if item.get(ANDROID + "name") == ".PairCodeReceiver"] if app_node is not None else []
+if "android.permission.POST_NOTIFICATIONS" not in permission_names:
+    raise SystemExit("POST_NOTIFICATIONS permission missing from final manifest")
+if len(receiver_nodes) != 1 or receiver_nodes[0].get(ANDROID + "exported") != "false":
+    raise SystemExit("PairCodeReceiver manifest registration is missing or ambiguous")
+print("RemoteInput pairing notification patch applied; POST_NOTIFICATIONS verified.")

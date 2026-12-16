@@ -39,6 +39,7 @@ for directory in sorted((p for p in (APP / "src").rglob("*") if p.is_dir()), key
     except OSError:
         pass
 
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 tree = ET.parse(manifest)
 root = tree.getroot()
 root.set("package", NEW)
