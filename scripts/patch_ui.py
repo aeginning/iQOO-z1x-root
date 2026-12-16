@@ -57,7 +57,7 @@ if "refreshPermissionStatus();" not in s:
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
-s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        getWindow().setStatusBarColor(0xFFF1F2F8);\n        getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);\n        try {", 1)
+s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
 # Show the temporary-root safety notice on every fresh app entry.
 notice_method = r'''    private void showRiskNotice() {
@@ -1394,6 +1394,19 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             customHsv[2] = dark ? 0.90f : 0.48f;
             ACCENT2 = android.graphics.Color.HSVToColor(customHsv);
         }
+        applySystemBarColors(dark);
+    }
+
+    private void applySystemBarColors(boolean dark) {
+        android.view.Window window = getWindow();
+        if (window == null) return;
+        window.setStatusBarColor(BG);
+        window.setNavigationBarColor(BG);
+        android.view.View decor = window.getDecorView();
+        int flags = decor.getSystemUiVisibility();
+        flags &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (!dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(flags);
     }
 
     private String appVersionName() {
@@ -1968,7 +1981,7 @@ reboot_new = """    private void scheduleReboot(String why) {
         say("失败原因: " + why);
         mUI.post(() -> new android.app.AlertDialog.Builder(this)
                 .setTitle("操作未成功")
-                .setMessage(why + "\n\n利用过程可能影响内核状态。是否现在重启设备？")
+                .setMessage(why + "\\n\\n利用过程可能影响内核状态。是否现在重启设备？")
                 .setPositiveButton("立即重启", (dialog, which) -> {
                     setState("正在重启", WARN);
                     new Thread(() -> sh("svc power reboot || reboot"), "reboot").start();
