@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,18 +57,26 @@ if ANDROID + "roundIcon" in application.attrib:
 ET.indent(tree, space="    ")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
+# Re-encode the uploaded artwork as a conventional JPEG resource. This avoids
+# an AAPT2 native crash seen while compiling the indexed PNG variant.
 icon_source = ROOT / "branding" / "re-icon.png"
 if not icon_source.is_file():
     raise SystemExit("branding/re-icon.png is missing")
-icon_target = APP / "res" / "drawable-nodpi" / "re_launcher.png"
+convert = shutil.which("convert")
+if not convert:
+    raise SystemExit("ImageMagick 'convert' is required to normalize the launcher icon")
+icon_target = APP / "res" / "drawable-nodpi" / "re_launcher.jpg"
 icon_target.parent.mkdir(parents=True, exist_ok=True)
-shutil.copy2(icon_source, icon_target)
+subprocess.run(
+    [convert, str(icon_source), "-resize", "256x256", "-strip", "-quality", "90", str(icon_target)],
+    check=True,
+)
+if not icon_target.is_file() or icon_target.stat().st_size == 0:
+    raise SystemExit("Launcher icon conversion failed")
 
 check = ET.parse(manifest).getroot()
 if check.get("package") != NEW:
     raise SystemExit("Package ID update verification failed")
 if check.find("application").get(ANDROID + "label") != "RE":
     raise SystemExit("App label update verification failed")
-if not icon_target.is_file():
-    raise SystemExit("Launcher icon copy failed")
-print("Branding applied: label=RE package=com.qqmahua.root icon=branding/re-icon.png")
+print("Branding applied: label=RE package=com.qqmahua.root icon=branding/re-icon.png (normalized JPEG resource)")
