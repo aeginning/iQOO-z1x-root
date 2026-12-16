@@ -68,4 +68,22 @@ if check.find("application").get(ANDROID + "label") != "RE":
     raise SystemExit("App label update verification failed")
 if not icon_target.is_file() or icon_target.stat().st_size == 0:
     raise SystemExit("Launcher icon copy failed")
+
+permission_names = [item.get(ANDROID + "name") for item in check.findall("uses-permission")]
+if "android.permission.POST_NOTIFICATIONS" not in permission_names:
+    raise SystemExit("POST_NOTIFICATIONS permission was lost during branding")
+app_check = check.find("application")
+receiver_nodes = [item for item in app_check.findall("receiver")
+                  if item.get(ANDROID + "name") == ".PairCodeReceiver"] if app_check is not None else []
+if len(receiver_nodes) != 1 or receiver_nodes[0].get(ANDROID + "exported") != "false":
+    raise SystemExit("PairCodeReceiver registration changed during branding")
+receiver_actions = {
+    action.get(ANDROID + "name")
+    for item in receiver_nodes
+    for intent_filter in item.findall("intent-filter")
+    for action in intent_filter.findall("action")
+}
+if NEW + ".SUBMIT_PAIR_CODE" not in receiver_actions:
+    raise SystemExit("Pair-code RemoteInput action does not match the branded package")
+
 print("Branding applied: label=RE package=com.qqmahua.root icon=branding/re-icon.jpg")
