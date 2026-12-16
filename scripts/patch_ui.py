@@ -1339,12 +1339,22 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         mThemeColor = p.getInt("theme_color", 0);
         mPaletteStyle = p.getInt("palette_style", 0);
         mBackgroundStyle = p.getInt("background_style", 0);
-        mTextSizeChoice = p.getInt("text_size", 1);
+        int savedTextSize = p.getInt("text_size", 1);
+        if (!p.getBoolean("text_size_v2", false)) {
+            savedTextSize = Math.max(0, Math.min(4, savedTextSize)) + 1;
+            p.edit().putInt("text_size", savedTextSize).putBoolean("text_size_v2", true).apply();
+        }
+        mTextSizeChoice = Math.max(0, Math.min(6, savedTextSize));
         mIconSizeChoice = p.getInt("icon_size", 1);
         mCustomAccentColor = p.getInt("custom_accent_color", 0);
         mCardShapeChoice = p.getInt("card_shape", 1);
         mCardSpacingChoice = p.getInt("card_spacing", 1);
-        mLineSpacingChoice = p.getInt("line_spacing", 1);
+        int savedLineSpacing = p.getInt("line_spacing", 1);
+        if (!p.getBoolean("line_spacing_v2", false)) {
+            savedLineSpacing = Math.max(0, Math.min(2, savedLineSpacing)) + 1;
+            p.edit().putInt("line_spacing", savedLineSpacing).putBoolean("line_spacing_v2", true).apply();
+        }
+        mLineSpacingChoice = Math.max(0, Math.min(4, savedLineSpacing));
         mPageInsetChoice = p.getInt("page_inset", 1);
         mFloatingNavigation = p.getBoolean("floating_navigation", true);
         mShowAllNavLabels = p.getBoolean("show_all_nav_labels", false);
@@ -1556,7 +1566,11 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
     }
 
     private void saveThemeInt(String key, int value) {
-        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt(key, value).apply();
+        android.content.SharedPreferences.Editor editor =
+                getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt(key, value);
+        if ("text_size".equals(key)) editor.putBoolean("text_size_v2", true);
+        if ("line_spacing".equals(key)) editor.putBoolean("line_spacing_v2", true);
+        editor.apply();
         recreate();
     }
 
@@ -1804,6 +1818,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                             .remove("compact_top_bar").remove("haptics").remove("high_contrast")
                             .remove("icon_size").remove("custom_accent_color")
                             .remove("line_spacing").remove("page_inset")
+                            .remove("text_size_v2").remove("line_spacing_v2")
                             .putBoolean("theme_open", true).apply();
                     recreate();
                 });
