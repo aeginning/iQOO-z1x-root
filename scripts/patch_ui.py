@@ -61,14 +61,21 @@ s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearance
 
 # Show the temporary-root safety notice on every fresh app entry.
 notice_method = r'''    private void showRiskNotice() {
-        String notice = "本应用用于在您自有或已获明确授权的设备上进行临时提权测试/研究。临时Root并非“无痕”或“绝对安全”，使用前请完整阅读并确认：\n\n"
+        String notice = isEnglish() ? "This app is intended for temporary privilege-escalation testing or research on devices you own or are explicitly authorized to use. Temporary root is not invisible or completely safe. Read and understand the following before continuing:\\n\\n"
+                + "1. Risk of damage: Temporary privilege escalation may cause data loss, system crashes, boot loops, malfunction, failed OTA updates, warranty or service-term issues, and, in extreme cases, an unrecoverable device.\\n\\n"
+                + "2. Reduced security: Security protections may be weakened while elevated. Malicious apps could gain access to sensitive permissions. Install only trusted apps and avoid signing in to payment, banking, or enterprise accounts.\\n\\n"
+                + "3. Temporary does not mean reversible: Files, modules, or settings changed during a session may remain. Rebooting does not guarantee complete cleanup. This app makes no promise of zero residue, zero risk, or 100% success.\\n\\n"
+                + "4. Before use: Back up important data, confirm an official recovery or flashing method, keep the device charged, disable unnecessary sensitive accounts, and use only an official copy of this app.\\n\\n"
+                + "5. Prohibited use: Do not use this app for unauthorized access, DRM or payment circumvention, attacks on others' devices, distributing exploits, or damaging systems. Use only devices you own or are authorized to test.\\n\\n"
+                + "6. Compatibility and responsibility: Compatibility varies by device and system version; success is not guaranteed. You are responsible for risks arising from use to the extent permitted by law. Developers remain responsible where applicable law does not permit exclusion of liability.\\n\\n"
+                + "Acknowledgment: I have read and understood these risks, understand that temporary root may damage the device or cause data loss, and choose to proceed only on a device I own or am authorized to use." : "本应用用于在您自有或已获明确授权的设备上进行临时提权测试/研究。临时Root并非“无痕”或“绝对安全”，使用前请完整阅读并确认：\n\n"
                 + "1. 风险自担：临时提权可能造成数据丢失、系统崩溃、无限重启、功能异常、OTA失败、保修/服务条款失效，极端情况下设备无法恢复。\n\n"
                 + "2. 安全降级：提权期间系统安全策略可能被放宽，恶意应用可能借机获取敏感权限。请仅安装可信应用，避免登录支付、银行、企业账户。\n\n"
                 + "3. “临时”不等于可逆：会话中修改的文件、模块、配置可能残留；重启不保证完全清除。本应用不承诺“无残留、无风险、100%成功”。\n\n"
                 + "4. 使用前提：先备份重要数据，确认官方恢复/刷机方式，保持电量充足，关闭不必要的敏感账户；仅使用本应用官方渠道版本。\n\n"
                 + "5. 禁止行为：不得用于非法访问、绕过DRM/付费、攻击他人设备、传播漏洞利用或破坏他人系统；不得在非授权设备上使用。\n\n"
                 + "6. 兼容性与责任：不同机型/系统版本差异大，本应用不保证兼容性和成功率。因使用本应用产生的直接或间接损失，由使用者自行承担；开发者仅在法律允许范围内承担责任。\n\n"
-                + "确认：我已阅读并理解上述风险，知晓临时Root可能造成设备损坏和数据丢失，并自愿在自有/授权设备上使用。";
+                + "确认：我已阅读并理解上述风险，知晓临时Root可能造成设备损坏和数据丢失，并自愿在自有/授权设备上使用。"
         android.widget.TextView body = new android.widget.TextView(this);
         body.setText(notice);
         body.setTextSize(14 * mTextScale);
@@ -95,10 +102,10 @@ notice_method = r'''    private void showRiskNotice() {
         scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, noticeHeight));
 
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle("临时 Root 工具风险提示")
+                .setTitle(isEnglish() ? "Temporary Root Risk Notice" : "临时 Root 工具风险提示")
                 .setView(scroll)
-                .setPositiveButton("我已阅读并理解，继续使用", (d, which) -> { })
-                .setNegativeButton("退出应用", (d, which) -> finish())
+                .setPositiveButton(isEnglish() ? "I have read and understand; continue" : "我已阅读并理解，继续使用", (d, which) -> { })
+                .setNegativeButton(isEnglish() ? "Exit app" : "退出应用", (d, which) -> finish())
                 .setCancelable(false)
                 .create();
         dialog.setOnShowListener(ignored -> {
@@ -119,7 +126,9 @@ notice_method = r'''    private void showRiskNotice() {
 '''
 elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
         android.widget.TextView body = new android.widget.TextView(this);
-        body.setText("即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\n\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
+        body.setText(isEnglish()
+                ? "Privilege escalation is about to start. It may cause data loss, system instability, boot loops, malfunction, or an unrecoverable device. Temporary privilege escalation does not guarantee that no changes remain. Confirm that important data is backed up and that you are using a device you own or are explicitly authorized to use.\\n\\nRead this notice and wait 3 seconds. Press Confirm again afterward to start."
+                : "即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\\n\\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
         body.setTextSize(14);
         body.setTextColor(TXT);
         body.setLineSpacing(dp(5), 1.0f);
@@ -132,16 +141,16 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
         scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, dp(260)));
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle("提权前风险确认")
+                .setTitle(isEnglish() ? "Pre-escalation Risk Confirmation" : "提权前风险确认")
                 .setView(scroll)
-                .setPositiveButton("确定", null)
-                .setNegativeButton("取消", (d, which) -> { })
+                .setPositiveButton(isEnglish() ? "Confirm" : "确定", null)
+                .setNegativeButton(isEnglish() ? "Cancel" : "取消", (d, which) -> { })
                 .setCancelable(false)
                 .create();
         dialog.setOnShowListener(ignored -> {
             android.widget.Button confirm = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
             confirm.setEnabled(false);
-            confirm.setText("请阅读 3 秒");
+            confirm.setText(isEnglish() ? "Read for 3 seconds" : "请阅读 3 秒");
             final int[] remaining = {3};
             android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
             Runnable countdown = new Runnable() {
@@ -149,10 +158,10 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
                     if (!dialog.isShowing()) return;
                     remaining[0]--;
                     if (remaining[0] <= 0) {
-                        confirm.setText("确定");
+                        confirm.setText(isEnglish() ? "Confirm" : "确定");
                         confirm.setEnabled(true);
                     } else {
-                        confirm.setText("请阅读 " + remaining[0] + " 秒");
+                        confirm.setText(isEnglish() ? "Read for " + remaining[0] + "s" : "请阅读 " + remaining[0] + " 秒");
                         handler.postDelayed(this, 1000);
                     }
                 }
