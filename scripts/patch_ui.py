@@ -683,13 +683,100 @@ new_method = r'''    private View buildUi() {
     }
 
     private void chooseLanguage() {
-        String[] choices = {"简体中文", "English"};
-        new android.app.AlertDialog.Builder(this).setTitle("语言 / Language")
-                .setSingleChoiceItems(choices, isEnglish() ? 1 : 0, (dialog, which) -> {
-                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("english", which == 1).apply();
-                    dialog.dismiss();
-                    recreate();
-                }).setNegativeButton(isEnglish() ? "Cancel" : "取消", null).show();
+        openLanguagePage();
+    }
+
+    private void openLanguagePage() {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", true).apply();
+        if (mPages != null) for (int i = 0; i < mPages.length; i++) {
+            if (mPages[i].getVisibility() == View.VISIBLE) animatePageOut(mPages[i], i);
+        }
+        if (mNavigation != null) mNavigation.setVisibility(View.GONE);
+        if (mThemePage != null) {
+            android.view.ViewParent parent = mThemePage.getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) parent).removeView(mThemePage);
+            }
+        }
+        mThemePage = createLanguagePage();
+        android.view.View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot instanceof android.view.ViewGroup) {
+            android.view.ViewGroup host = (android.view.ViewGroup) contentRoot;
+            if (host.getChildCount() > 0 && host.getChildAt(0) instanceof android.view.ViewGroup) {
+                android.view.ViewGroup root = (android.view.ViewGroup) host.getChildAt(0);
+                root.addView(mThemePage, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            }
+        }
+        animatePageIn(mThemePage);
+    }
+
+    private View createLanguagePage() {
+        FrameLayout page = new FrameLayout(this);
+        page.setBackgroundColor(BG);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(12), dp(16), dp(28));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = uiText("‹", 34 * mIconScale, TXT, false);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(round(CARD, 24));
+        top.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        back.setOnClickListener(v -> closeThemePage());
+        TextView title = uiText("语言设置", 26, TXT, false);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleLp.leftMargin = dp(14);
+        top.addView(title, titleLp);
+        content.addView(top);
+
+        TextView subtitle = uiText("选择应用界面使用的语言", 13, TXT_DIM, false);
+        subtitle.setPadding(dp(4), dp(14), dp(4), dp(12));
+        content.addView(subtitle);
+
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        options.setPadding(dp(14), dp(8), dp(14), dp(8));
+        options.setBackground(round(CARD, 24));
+
+        boolean english = isEnglish();
+        String[] names = {"简体中文", "English"};
+        String[] descriptions = {"使用简体中文显示应用界面", "Display the app interface in English"};
+        for (int i = 0; i < names.length; i++) {
+            final int selected = i;
+            boolean active = (i == 1) == english;
+            LinearLayout option = new LinearLayout(this);
+            option.setGravity(Gravity.CENTER_VERTICAL);
+            option.setPadding(dp(12), dp(12), dp(12), dp(12));
+            option.setBackground(round(active ? CARD2 : CARD, 16));
+            LinearLayout textGroup = new LinearLayout(this);
+            textGroup.setOrientation(LinearLayout.VERTICAL);
+            textGroup.addView(uiText(names[i], 16, TXT, true));
+            TextView description = uiText(descriptions[i], 12, TXT_DIM, false);
+            description.setPadding(0, dp(4), 0, 0);
+            textGroup.addView(description);
+            option.addView(textGroup, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView mark = uiText(active ? "✓" : "○", 22, active ? ACCENT : TXT_DIM, true);
+            mark.setGravity(Gravity.CENTER);
+            option.addView(mark, new LinearLayout.LayoutParams(dp(36), dp(36)));
+            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(-1, -2);
+            optionLp.topMargin = dp(5);
+            optionLp.bottomMargin = dp(5);
+            options.addView(option, optionLp);
+            option.setOnClickListener(v -> {
+                getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                        .putBoolean("english", selected == 1)
+                        .putBoolean("theme_open", false).apply();
+                recreate();
+            });
+        }
+        content.addView(options);
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        page.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        return page;
     }
 
     private String tr(String value) {
