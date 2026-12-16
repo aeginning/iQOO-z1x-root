@@ -409,8 +409,8 @@ m = manifest.read_text(encoding="utf-8")
 # patch_ui.py serializes the manifest with ElementTree. Ensure the literal
 # android: prefix used below is declared even if the source namespace was
 # emitted under a generated prefix or omitted as unused.
-if not re.search(r'xmlns:android\\s*=', m):
-    m = re.sub(r'<manifest\\b', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', m, count=1)
+if 'xmlns:android=' not in m:
+    m = m.replace('<manifest', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', 1)
 m = re.sub(r'\s*<service\b(?=[^>]*(?:android|ns[0-9]+):name="\.PairCodeListener")[^>]*>.*?</service>', '', m, flags=re.S)
 if 'android.permission.POST_NOTIFICATIONS' not in m:
     m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
