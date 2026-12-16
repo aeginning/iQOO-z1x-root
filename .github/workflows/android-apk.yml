@@ -52,6 +52,9 @@ jobs:
       - name: Replace notification access with pairing input notification
         run: |
           python3 scripts/patch_pair_notification.py
+      - name: Apply RE branding
+        run: |
+          python3 scripts/patch_branding.py
       - name: Build APK
         run: |
           chmod +x ./build.sh
