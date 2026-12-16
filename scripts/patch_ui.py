@@ -57,7 +57,7 @@ if "refreshPermissionStatus();" not in s:
 on_create_old = "        super.onCreate(b);\n        try {"
 if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
-s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
+s = s.replace(on_create_old, "        super.onCreate(b);\\n        loadAppearancePrefs();\\n        getWindow().setStatusBarColor(0xFFF1F2F8);\\n        getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);\\n        try {", 1)
 
 # Show the temporary-root safety notice on every fresh app entry.
 notice_method = r'''    private void showRiskNotice() {
@@ -2134,3 +2134,59 @@ if build_path.is_file():
     print("Future-build mirror and retry settings applied.")
 else:
     raise SystemExit("build.sh not found after source extraction")
+
+# Restyle the framework ActionBar and status bar to match the light Material surface.
+import xml.etree.ElementTree as ET
+manifest_path = Path("app/AndroidManifest.xml")
+if not manifest_path.is_file():
+    raise SystemExit("AndroidManifest.xml not found for ActionBar styling")
+manifest_root = ET.parse(str(manifest_path)).getroot()
+android_ns = "{http://schemas.android.com/apk/res/android}"
+theme_ref = None
+for node in manifest_root.iter():
+    if node.tag in ("application", "activity", "activity-alias") and node.attrib.get(android_ns + "theme"):
+        theme_ref = node.attrib.get(android_ns + "theme")
+        if node.tag != "application":
+            break
+if not theme_ref or not theme_ref.startswith("@style/"):
+    raise SystemExit("Could not resolve the app Activity theme for ActionBar styling")
+theme_name = theme_ref.split("/", 1)[1]
+theme_file = None
+for values_dir in Path("app/res").glob("values*"):
+    for resource_file in values_dir.glob("*.xml"):
+        raw = resource_file.read_text(encoding="utf-8")
+        pattern = re.compile(r'(<style\\b(?=[^>]*\\bname=["\\\']' + re.escape(theme_name) + r'["\\\'])[^>]*>)(.*?)(</style>)', re.S)
+        match = pattern.search(raw)
+        if not match:
+            continue
+        body = match.group(2)
+        additions = []
+        if 'name="android:actionBarStyle"' not in body:
+            additions.append('    <item name="android:actionBarStyle">@style/UnlockMaterialActionBar</item>')
+        if 'name="android:windowLightStatusBar"' not in body:
+            additions.append('    <item name="android:windowLightStatusBar">true</item>')
+        if 'name="android:statusBarColor"' not in body:
+            additions.append('    <item name="android:statusBarColor">#F1F2F8</item>')
+        raw = raw[:match.start(2)] + body + ("\\n" + "\\n".join(additions) + "\\n" if additions else "") + raw[match.end(2):]
+        if "UnlockMaterialActionBar" not in raw:
+            raw = raw.replace("</resources>", '''
+    <style name="UnlockMaterialActionBar" parent="@android:style/Widget.Material.Light.ActionBar">
+        <item name="android:background">#F1F2F8</item>
+        <item name="android:titleTextStyle">@style/UnlockMaterialActionBarTitle</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:height">64dp</item>
+    </style>
+    <style name="UnlockMaterialActionBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
+        <item name="android:textColor">#20232B</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>''')
+        resource_file.write_text(raw, encoding="utf-8")
+        theme_file = resource_file
+        break
+    if theme_file:
+        break
+if not theme_file:
+    raise SystemExit("Could not find the Activity theme style resource: " + theme_name)
+print("Light Material ActionBar and high-contrast status bar styling applied.")
