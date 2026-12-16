@@ -229,7 +229,9 @@ new_method = r'''    private View buildUi() {
         homeHeader.addView(store, new LinearLayout.LayoutParams(dp(44), dp(44)));
         store.setOnClickListener(v -> showAboutDialog());
 
-        TextView appTitle = uiText("临时 Root 工具", 27, TXT, false);
+        TextView appTitle = uiText("临时 Root 工具", 25, TXT, false);
+        appTitle.setSingleLine(true);
+        appTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams appTitleLp = new LinearLayout.LayoutParams(0, -2, 1f);
         appTitleLp.leftMargin = dp(14);
         homeHeader.addView(appTitle, appTitleLp);
@@ -246,7 +248,7 @@ new_method = r'''    private View buildUi() {
         hero.setBackground(round(ACCENT, 28));
         LinearLayout heroContent = new LinearLayout(this);
         heroContent.setOrientation(LinearLayout.VERTICAL);
-        heroContent.setPadding(dp(22), dp(20), dp(22), dp(20));
+        heroContent.setPadding(dp(22), dp(16), dp(22), dp(16));
         LinearLayout tags = new LinearLayout(this);
         tags.setGravity(Gravity.CENTER_VERTICAL);
         tags.addView(statusTag("Built-in", 0xFF334969, 0xFFE0E9FF));
@@ -257,8 +259,10 @@ new_method = r'''    private View buildUi() {
         View heroSpace = new View(this);
         heroContent.addView(heroSpace, new LinearLayout.LayoutParams(1, 0, 1f));
 
-        mStateLine = uiText("待启动", 31, 0xFF263B5A, true);
-        mStateLine.setPadding(0, dp(28), 0, 0);
+        mStateLine = uiText("待启动", 24, 0xFF263B5A, true);
+        mStateLine.setMaxLines(2);
+        mStateLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mStateLine.setPadding(0, dp(12), 0, 0);
         heroContent.addView(mStateLine);
         mHomePermissionHint = uiText("正在识别授权状态…", 12, 0xFF344B6D, false);
         TextView heroSub = uiText("内核：" + safeProperty("os.version"), 12, 0xFF344B6D, false);
@@ -285,7 +289,7 @@ new_method = r'''    private View buildUi() {
                 canvas.drawCircle(cx, cy, dp(18), paint);
             }
         }, new FrameLayout.LayoutParams(-1, -1));
-        hero.addView(heroContent, new FrameLayout.LayoutParams(-1, dp(188)));
+        hero.addView(heroContent, new FrameLayout.LayoutParams(-1, dp(204)));
         home.addView(hero, cardLp());
 
         LinearLayout stats = new LinearLayout(this);
@@ -1023,7 +1027,9 @@ new_method = r'''    private View buildUi() {
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(14), dp(10), dp(14), dp(10));
         tile.setBackground(round(CARD, 22));
-        TextView valueText = uiText(value, 20, TXT, true);
+        TextView valueText = uiText(value, 14, TXT, true);
+        valueText.setMaxLines(2);
+        valueText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if ("Shizuku 授权".equals(caption)) mShizukuStatusValue = valueText;
         if ("无线调试授权".equals(caption)) mWirelessStatusValue = valueText;
         TextView captionText = uiText(caption, 11, TXT_DIM, false);
