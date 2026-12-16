@@ -6,9 +6,6 @@
 
 工作流文件：`.github/workflows/android-apk.yml`
 
-- `main` 与功能分支推送会自动触发构建；`workflow_dispatch` 也保留手动触发能力。
-- 手动构建：在 Actions 页面选择 **Build Android APK → Run workflow**。
-
 打开仓库的 **Actions → Build Android APK**，进入运行记录查看步骤和日志。
 
 ## 配置签名密钥

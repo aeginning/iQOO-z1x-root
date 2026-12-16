@@ -232,8 +232,6 @@ replacement = r"""
     }
 
     private String runAdbWithExitCode(String command) {
-        try { localAdbFile(); }
-        catch (Throwable t) { return "本机 ADB 初始化失败：" + t; }
         String output = runPairCommand(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
         return output == null ? "ADB 无返回内容" : output;
     }
@@ -258,7 +256,7 @@ replacement = r"""
                     postPairResultNotification(false, "本机 ADB 初始化失败：" + t + "。可切换 Shizuku 方案重试。");
                     return;
                 }
-            } else if (!ensureAdb()) {
+            } else if (!ensureLocalAdb()) {
                 postPairResultNotification(false, "Shizuku 初始化失败。请启动 Shizuku 并确认已授权，或重新开始选择本机 ADB 直连。");
                 return;
             }
@@ -397,16 +395,19 @@ if "private String shellQuote(String value)" not in s:
 
 """
     s = s.replace(run_anchor, helper + run_anchor, 1)
-main.write_text(s, encoding="utf-8")
-
 # Remove all stale NotificationListenerService references.
-s = s.replace("PairCodeListener.lastPort", "null").replace("PairCodeListener.lastCode", "null")
+s = re.sub(r"PairCodeListener\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
 main.write_text(s, encoding="utf-8")
 
 # Remove the notification-listener service and register a private RemoteInput receiver.
 m = manifest.read_text(encoding="utf-8")
-m = re.sub(r'\s*<service android:name="\.PairCodeListener".*?</service>', '', m, flags=re.S)
+# patch_ui.py serializes the manifest with ElementTree. Ensure the literal
+# android: prefix used below is declared even if the source namespace was
+# emitted under a generated prefix or omitted as unused.
+if 'xmlns:android=' not in m:
+    m = m.replace('<manifest', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', 1)
+m = re.sub(r'\s*<service\b(?=[^>]*(?:android|ns[0-9]+):name="\.PairCodeListener")[^>]*>.*?</service>', '', m, flags=re.S)
 if 'android.permission.POST_NOTIFICATIONS' not in m:
     m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
                   '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>')
@@ -457,15 +458,19 @@ old_permission_row = """        addMenuRow(appPermissions, "▧", "通知读取"
                     catch (Throwable t) { toast("无法打开通知读取设置"); }
                 });
 """
-if old_permission_row not in s:
-    raise SystemExit("About-page notification permission row not found")
-s = s.replace(old_permission_row, "", 1)
+# Remove only the obsolete notification-listener settings row. Keep the
+# newer app-notification-permission shortcut, which is required for the
+# RemoteInput pairing-code notification on Android 13 and later.
+if old_permission_row in s:
+    s = s.replace(old_permission_row, "", 1)
 main.write_text(s, encoding="utf-8")
 
 # Guard against regressions.
 combined = main.read_text(encoding="utf-8") + manifest.read_text(encoding="utf-8")
 for forbidden in ("PairCodeListener", "NotificationListenerService", "ACTION_NOTIFICATION_LISTENER_SETTINGS", "授予通知读取权限", "通知读取权限"):
-    if forbidden in combined: raise SystemExit("legacy notification-listener reference remains: " + forbidden)
+    if forbidden in combined:
+        lines = [line.strip() for line in combined.splitlines() if forbidden in line]
+        raise SystemExit("legacy notification-listener reference remains: " + forbidden + " :: " + " | ".join(lines[:8]))
 if "RemoteInput.Builder" not in combined or not (root / "src/com/unlock/tool/PairCodeReceiver.java").exists():
     raise SystemExit("RemoteInput notification implementation missing")
 print("RemoteInput pairing notification patch applied.")

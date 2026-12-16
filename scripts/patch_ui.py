@@ -59,6 +59,212 @@ if s.count(on_create_old) != 1:
     raise SystemExit("Could not locate onCreate for appearance initialization")
 s = s.replace(on_create_old, "        super.onCreate(b);\n        loadAppearancePrefs();\n        try {", 1)
 
+# Show the temporary-root safety notice on every fresh app entry.
+notice_method = r'''    private void showRiskNotice() {
+        boolean english = isEnglish();
+        String intro = english
+                ? "Temporary Root can grant system-level access and may affect system integrity, startup behavior, and personal data. This is a high-risk operation; there is no universal one-tap rollback."
+                : "临时 Root 会让应用或命令获得高于普通应用的系统权限，可能影响系统完整性、启动流程和个人数据。这属于高风险操作，不存在适用于所有设备的一键回退保证。";
+        String[][] sections = english
+                ? new String[][] {
+                    {"Device and data", "Failure or incompatibility may cause data loss, crashes, boot problems, or affect updates and warranty."},
+                    {"Security and privacy", "Elevated apps or commands may access sensitive data. Avoid banking and payment apps; never use untrusted files."},
+                    {"Before use", "Back up data, prepare a recovery method, and use only a device you own or are authorized to test. Temporary Root may leave changes behind; compatibility and success are not guaranteed."}
+                }
+                : new String[][] {
+                    {"设备与数据", "操作失败或机型不兼容可能导致数据丢失、系统崩溃或无法启动，也可能影响系统更新与保修。"},
+                    {"安全与隐私", "提权后的应用或命令可能读取敏感数据。操作期间避免使用网银、支付应用，不要运行来源不明的文件。"},
+                    {"使用前确认", "请先备份数据并准备恢复方案，仅在自有或明确授权的设备上使用。临时 Root 可能留下修改痕迹，且不保证兼容或成功。"}
+                };
+
+        android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+        body.setOrientation(android.widget.LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(12), dp(16), dp(14));
+        body.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+
+        android.widget.TextView riskLabel = new android.widget.TextView(this);
+        riskLabel.setText(english ? "HIGH-RISK OPERATION" : "高风险操作");
+        riskLabel.setTextSize(12.5f * mTextScale);
+        riskLabel.setTextColor(ACCENT2);
+        riskLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        riskLabel.setIncludeFontPadding(false);
+        riskLabel.setGravity(android.view.Gravity.CENTER);
+        body.addView(riskLabel, new android.widget.LinearLayout.LayoutParams(-1, -2));
+
+        android.widget.TextView introView = new android.widget.TextView(this);
+        introView.setText(intro);
+        introView.setTextSize(14f * mTextScale);
+        introView.setTextColor(TXT);
+        introView.setLineSpacing(dp(4), mLineSpacingScale);
+        introView.setIncludeFontPadding(false);
+        introView.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams introParams =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        introParams.topMargin = dp(7);
+        body.addView(introView, introParams);
+
+        for (int i = 0; i < sections.length; i++) {
+            android.widget.TextView heading = new android.widget.TextView(this);
+            heading.setText(sections[i][0]);
+            heading.setTextSize(14f * mTextScale);
+            heading.setTextColor(ACCENT2);
+            heading.setTypeface(null, android.graphics.Typeface.BOLD);
+            heading.setIncludeFontPadding(false);
+            heading.setGravity(android.view.Gravity.CENTER);
+            android.widget.LinearLayout.LayoutParams headingParams =
+                    new android.widget.LinearLayout.LayoutParams(-1, -2);
+            headingParams.topMargin = dp(i == 0 ? 15 : 13);
+            body.addView(heading, headingParams);
+
+            android.widget.TextView detail = new android.widget.TextView(this);
+            detail.setText(sections[i][1]);
+            detail.setTextSize(13.5f * mTextScale);
+            detail.setTextColor(TXT_DIM);
+            detail.setLineSpacing(dp(4), mLineSpacingScale);
+            detail.setIncludeFontPadding(false);
+            detail.setGravity(android.view.Gravity.CENTER);
+            android.widget.LinearLayout.LayoutParams detailParams =
+                    new android.widget.LinearLayout.LayoutParams(-1, -2);
+            detailParams.topMargin = dp(4);
+            body.addView(detail, detailParams);
+        }
+
+        android.widget.TextView acknowledgmentTitle = new android.widget.TextView(this);
+        acknowledgmentTitle.setText(english ? "Before you continue" : "继续前请确认");
+        acknowledgmentTitle.setTextSize(14f * mTextScale);
+        acknowledgmentTitle.setTextColor(ACCENT2);
+        acknowledgmentTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        acknowledgmentTitle.setIncludeFontPadding(false);
+        acknowledgmentTitle.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams acknowledgmentTitleParams =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        acknowledgmentTitleParams.topMargin = dp(12);
+        body.addView(acknowledgmentTitle, acknowledgmentTitleParams);
+
+        android.widget.TextView acknowledgment = new android.widget.TextView(this);
+        acknowledgment.setText(english
+                ? "I have read and understood these risks, have backed up important data and prepared a recovery method, and will use this app only on a device I own or am authorized to test."
+                : "我已阅读并理解以上风险，已备份重要数据并准备恢复方案，且只会在自有或已获授权的设备上使用本应用。");
+        acknowledgment.setTextSize(13.5f * mTextScale);
+        acknowledgment.setTextColor(TXT);
+        acknowledgment.setLineSpacing(dp(4), mLineSpacingScale);
+        acknowledgment.setIncludeFontPadding(false);
+        acknowledgment.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams acknowledgmentParams =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        acknowledgmentParams.topMargin = dp(5);
+        body.addView(acknowledgment, acknowledgmentParams);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setSmoothScrollingEnabled(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setClipToPadding(false);
+        scroll.setBackground(round(CARD, 18));
+        scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
+
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int availableHeight = Math.max(dp(120), screenHeight - dp(240));
+        int noticeHeight = Math.min(dp(340), availableHeight);
+        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, noticeHeight));
+
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(english ? "Temporary Root Risk Notice" : "临时 Root 风险告知")
+                .setView(scroll)
+                .setPositiveButton(english ? "I understand; continue" : "我已了解风险，继续", (d, which) -> { })
+                .setNegativeButton(english ? "Exit app" : "退出应用", (d, which) -> finish())
+                .setCancelable(false)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                int screenWidth = getResources().getDisplayMetrics().widthPixels;
+                int dialogWidth = Math.max(dp(1), Math.min(dp(440), screenWidth - dp(48)));
+                window.setLayout(dialogWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            int titleId = getResources().getIdentifier("alertTitle", "id", "android");
+            android.widget.TextView title = titleId == 0 ? null : dialog.findViewById(titleId);
+            if (title != null) title.setGravity(android.view.Gravity.CENTER);
+            android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button negative = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+            if (positive != null) {
+                positive.setTextColor(ACCENT);
+                positive.setTypeface(null, android.graphics.Typeface.BOLD);
+            }
+            if (negative != null) negative.setTextColor(TXT_DIM);
+        });
+        dialog.show();
+    }
+
+'''
+
+elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
+        android.widget.TextView body = new android.widget.TextView(this);
+        body.setText(isEnglish()
+                ? "Privilege escalation is about to start. It may cause data loss, system instability, boot loops, malfunction, or an unrecoverable device. Temporary privilege escalation does not guarantee that no changes remain. Confirm that important data is backed up and that you are using a device you own or are explicitly authorized to use.\n\nRead this notice and wait 3 seconds. Press Confirm again afterward to start."
+                : "即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\n\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
+        body.setTextSize(14 * mTextScale);
+        body.setTextColor(TXT);
+        body.setLineSpacing(dp(Math.round(5 * mLineSpacingScale)), mLineSpacingScale);
+        body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        body.setPadding(dp(18), dp(12), dp(18), dp(12));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setBackgroundColor(CARD);
+        scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int confirmationHeight = Math.min(dp(320), Math.max(dp(120), screenHeight - dp(240)));
+        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, confirmationHeight));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(isEnglish() ? "Pre-escalation Risk Confirmation" : "提权前风险确认")
+                .setView(scroll)
+                .setPositiveButton(isEnglish() ? "Confirm" : "确定", null)
+                .setNegativeButton(isEnglish() ? "Cancel" : "取消", (d, which) -> { })
+                .setCancelable(false)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            android.widget.Button confirm = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            confirm.setEnabled(false);
+            confirm.setText(isEnglish() ? "Read for 3 seconds" : "请阅读 3 秒");
+            final int[] remaining = {3};
+            android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+            Runnable countdown = new Runnable() {
+                @Override public void run() {
+                    if (!dialog.isShowing()) return;
+                    remaining[0]--;
+                    if (remaining[0] <= 0) {
+                        confirm.setText(isEnglish() ? "Confirm" : "确定");
+                        confirm.setEnabled(true);
+                    } else {
+                        confirm.setText(isEnglish() ? "Read for " + remaining[0] + "s" : "请阅读 " + remaining[0] + " 秒");
+                        handler.postDelayed(this, 1000);
+                    }
+                }
+            };
+            dialog.setOnDismissListener(d -> handler.removeCallbacks(countdown));
+            handler.postDelayed(countdown, 1000);
+            confirm.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (onConfirm != null) onConfirm.run();
+            });
+        });
+        dialog.show();
+    }
+
+'''
+notice_anchor = "    private View buildUi() {"
+if s.count(notice_anchor) != 1:
+    raise SystemExit("Could not locate buildUi for risk notice method")
+s = s.replace(notice_anchor, notice_method + elevation_method + notice_anchor, 1)
+create_match = re.search(r"(?m)^(\s*)setContentView\([^;]+;\s*$", s)
+if create_match is None:
+    raise SystemExit("Could not locate setContentView to display risk notice")
+create_line = create_match.group(0)
+if not re.search(r"(?m)^\s*showRiskNotice\(\);\s*$", s):
+    s = s.replace(create_line, create_line + "\n" + create_match.group(1) + "showRiskNotice();", 1)
+
 field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuStatusValue, mWirelessStatusValue, mHomePermissionHint, mSchemeShizukuOption, mSchemeAdbOption;\n    private LinearLayout mSchemePanel;\n    private int mExecutionScheme;\n    private volatile boolean mAdbShellReady;\n    private volatile String mAdbEndpoint = "";\n    private File mAdbBinary;
     private View[] mPages;
     private LinearLayout[] mNavItems;
@@ -67,11 +273,12 @@ field_new = """private TextView mLog, mStateLine, mChip, mRootState, mShizukuSta
     private View mThemePage;
     private LinearLayout mNavigation, mThemeContentHost;
     private LinearLayout[] mThemeCategoryTiles;
-    private int mThemeMode, mThemeColor, mPaletteStyle, mBackgroundStyle;
-    private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mThemeCategory;
-    private float mTextScale = 1f, mCardRadius = 24f, mCardSpacing = 14f;
+    private int mThemeMode, mThemeColor, mPaletteStyle, mBackgroundStyle, mIconSizeChoice, mCustomAccentColor;
+    private int mTextSizeChoice, mCardShapeChoice, mCardSpacingChoice, mLineSpacingChoice, mPageInsetChoice, mThemeCategory;
+    private float mTextScale = 1f, mIconScale = 1f, mCardRadius = 24f, mCardSpacing = 14f, mLineSpacingScale = 1f, mPageInset = 16f;
     private boolean mFloatingNavigation = true, mShowAllNavLabels;
-    private boolean mCompactTopBar, mHaptics = true, mHighContrast;"""
+    private boolean mCompactTopBar, mHaptics = true, mHighContrast;
+    private int mMotionLevel;"""
 # Replace the TextView declaration that owns the original log view. Do not
 # assume the other fields are present or declared in a particular order.
 field_match = re.search(r"(?m)^\s*private\s+TextView\s+[^;]*\bmLog\b[^;]*;", s)
@@ -103,17 +310,19 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setPadding(dp(16), dp(12), dp(16), dp(108));
+        home.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
 
         LinearLayout homeHeader = new LinearLayout(this);
         homeHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView store = uiText("▤", 25, TXT, true);
+        TextView store = uiText("▤", 25 * mIconScale, TXT, true);
         store.setGravity(Gravity.CENTER);
         store.setBackground(round(CARD, 15));
         homeHeader.addView(store, new LinearLayout.LayoutParams(dp(44), dp(44)));
         store.setOnClickListener(v -> showAboutDialog());
 
-        TextView appTitle = uiText("临时 Root 工具", 27, TXT, false);
+        TextView appTitle = uiText("临时 Root 工具", 25, TXT, false);
+        appTitle.setSingleLine(true);
+        appTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams appTitleLp = new LinearLayout.LayoutParams(0, -2, 1f);
         appTitleLp.leftMargin = dp(14);
         homeHeader.addView(appTitle, appTitleLp);
@@ -130,7 +339,7 @@ new_method = r'''    private View buildUi() {
         hero.setBackground(round(ACCENT, 28));
         LinearLayout heroContent = new LinearLayout(this);
         heroContent.setOrientation(LinearLayout.VERTICAL);
-        heroContent.setPadding(dp(22), dp(20), dp(22), dp(20));
+        heroContent.setPadding(dp(22), dp(16), dp(22), dp(16));
         LinearLayout tags = new LinearLayout(this);
         tags.setGravity(Gravity.CENTER_VERTICAL);
         tags.addView(statusTag("Built-in", 0xFF334969, 0xFFE0E9FF));
@@ -141,8 +350,10 @@ new_method = r'''    private View buildUi() {
         View heroSpace = new View(this);
         heroContent.addView(heroSpace, new LinearLayout.LayoutParams(1, 0, 1f));
 
-        mStateLine = uiText("待启动", 31, 0xFF263B5A, true);
-        mStateLine.setPadding(0, dp(28), 0, 0);
+        mStateLine = uiText("待启动", 24, 0xFF263B5A, true);
+        mStateLine.setMaxLines(2);
+        mStateLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mStateLine.setPadding(0, dp(12), 0, 0);
         heroContent.addView(mStateLine);
         mHomePermissionHint = uiText("正在识别授权状态…", 12, 0xFF344B6D, false);
         TextView heroSub = uiText("内核：" + safeProperty("os.version"), 12, 0xFF344B6D, false);
@@ -169,7 +380,7 @@ new_method = r'''    private View buildUi() {
                 canvas.drawCircle(cx, cy, dp(18), paint);
             }
         }, new FrameLayout.LayoutParams(-1, -1));
-        hero.addView(heroContent, new FrameLayout.LayoutParams(-1, dp(188)));
+        hero.addView(heroContent, new FrameLayout.LayoutParams(-1, dp(204)));
         home.addView(hero, cardLp());
 
         LinearLayout stats = new LinearLayout(this);
@@ -192,7 +403,7 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout rootPage = new LinearLayout(this);
         rootPage.setOrientation(LinearLayout.VERTICAL);
-        rootPage.setPadding(dp(16), dp(12), dp(16), dp(108));
+        rootPage.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(rootPage, "终端");
 
         LinearLayout rootCard = card();
@@ -220,14 +431,14 @@ new_method = r'''    private View buildUi() {
         refreshExecutionSchemePicker();
         mStart = new Button(this);
         mStart.setText(tr("开始提权"));
-        mStart.setTextSize(15);
+        mStart.setTextSize(15 * mTextScale);
         mStart.setAllCaps(false);
         mStart.setTextColor(0xFF26344D);
         mStart.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         mStart.setBackground(round(ACCENT, 24));
         mStart.setOnClickListener(v -> {
             if (mRebootPending) { cancelReboot(); return; }
-            onRun();
+            showElevationConfirmation(() -> onRun());
         });
         rootCard.addView(mStart, new LinearLayout.LayoutParams(-1, dp(52)));
         rootPage.addView(rootCard, cardLp());
@@ -237,9 +448,45 @@ new_method = r'''    private View buildUi() {
         TextView terminalHint = uiText("输入命令并选择执行权限。Root 模式默认关闭。", 12, TXT_DIM, false);
         terminalHint.setPadding(0, dp(5), 0, dp(12));
         terminal.addView(terminalHint);
+
+        LinearLayout rootMode = new LinearLayout(this);
+        rootMode.setGravity(Gravity.CENTER_VERTICAL);
+        rootMode.setPadding(dp(12), dp(8), dp(10), dp(8));
+        rootMode.setBackground(round(CARD2, 16));
+        LinearLayout rootModeText = new LinearLayout(this);
+        rootModeText.setOrientation(LinearLayout.VERTICAL);
+        rootModeText.addView(uiText("Root Shell 执行", 14, TXT, true));
+        TextView rootModeHint = uiText(
+                getSharedPreferences("ui_preferences", MODE_PRIVATE).getBoolean("root_shell_enabled", false)
+                        ? "Root Shell 已启用；执行命令将尝试使用 Root 权限。"
+                        : "默认关闭；仅在确有需要且设备已具备 Root 时启用。",
+                11, TXT_DIM, false);
+        rootModeHint.setPadding(0, dp(3), 0, 0);
+        rootModeText.addView(rootModeHint);
+        rootMode.addView(rootModeText, new LinearLayout.LayoutParams(0, -2, 1f));
+        mRootSw = new android.widget.CheckBox(this);
+        mRootSw.setText("");
+        mRootSw.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT2));
+        mRootSw.setChecked(getSharedPreferences("ui_preferences", MODE_PRIVATE)
+                .getBoolean("root_shell_enabled", false));
+        mRootSw.setContentDescription(tr("使用 Root 权限"));
+        mRootSw.setOnCheckedChangeListener((button, checked) -> {
+            getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                    .putBoolean("root_shell_enabled", checked).apply();
+            rootModeHint.setText(tr(checked
+                    ? "Root Shell 已启用；执行命令将尝试使用 Root 权限。"
+                    : "默认关闭；仅在确有需要且设备已具备 Root 时启用。"));
+            if (mHaptics) button.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        });
+        rootMode.addView(mRootSw, new LinearLayout.LayoutParams(-2, -2));
+        rootMode.setOnClickListener(v -> mRootSw.setChecked(!mRootSw.isChecked()));
+        LinearLayout.LayoutParams rootModeLp = new LinearLayout.LayoutParams(-1, -2);
+        rootModeLp.bottomMargin = dp(10);
+        terminal.addView(rootMode, rootModeLp);
+
         mCmd = new EditText(this);
         mCmd.setHint(tr("例如：id   /   getenforce   /   ls /data/adb"));
-        mCmd.setTextSize(13);
+        mCmd.setTextSize(13 * mTextScale);
         mCmd.setSingleLine(true);
         mCmd.setTextColor(TXT);
         mCmd.setHintTextColor(TXT_DIM);
@@ -255,14 +502,14 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout modulePage = new LinearLayout(this);
         modulePage.setOrientation(LinearLayout.VERTICAL);
-        modulePage.setPadding(dp(16), dp(12), dp(16), dp(108));
+        modulePage.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(modulePage, "无线调试");
 
         LinearLayout wirelessIntro = card();
         wirelessIntro.addView(label("通过无线调试启动"));
         TextView wirelessDesc = uiText("通过无线调试启动适用于 Android 11 或以上版本。此方式无需连接电脑。由于系统限制，每次重新启动后都需要再次进行启动步骤。", 12, TXT_DIM, false);
         wirelessDesc.setPadding(0, dp(6), 0, dp(12));
-        wirelessDesc.setLineSpacing(dp(3), 1f);
+        wirelessDesc.setLineSpacing(dp(Math.round(3 * mLineSpacingScale)), mLineSpacingScale);
         wirelessIntro.addView(wirelessDesc);
         modulePage.addView(wirelessIntro, cardLp());
 
@@ -270,7 +517,7 @@ new_method = r'''    private View buildUi() {
         enableCard.addView(label("启用无线调试"));
         TextView enableDesc = uiText("在网络上搜索如何为您的机型启用“开发者选项”\n\n启用“开发者选项”和“USB 调试”\n\n进入“无线调试”\n\n启用“无线调试”", 13, TXT, false);
         enableDesc.setPadding(0, dp(8), 0, dp(12));
-        enableDesc.setLineSpacing(dp(4), 1f);
+        enableDesc.setLineSpacing(dp(Math.round(4 * mLineSpacingScale)), mLineSpacingScale);
         enableCard.addView(enableDesc);
         Button openDeveloper = smallBtn("打开开发者选项");
         openDeveloper.setOnClickListener(v -> {
@@ -282,17 +529,17 @@ new_method = r'''    private View buildUi() {
 
         LinearLayout pairing = card();
         pairing.addView(label("配对（仅需一次）"));
-        TextView pairDesc = uiText("在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。系统配对通知出现后，本应用会自动读取配对码并完成配对。", 13, TXT, false);
+        TextView pairDesc = uiText("在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。本应用会显示可输入六位配对码的通知；请在通知中手动输入系统显示的配对码。", 13, TXT, false);
         pairDesc.setPadding(0, dp(7), 0, dp(12));
-        pairDesc.setLineSpacing(dp(4), 1f);
+        pairDesc.setLineSpacing(dp(Math.round(4 * mLineSpacingScale)), mLineSpacingScale);
         pairing.addView(pairDesc);
         Button pairButton = smallBtn("开始配对");
         pairButton.setOnClickListener(v -> startPairFlow());
         pairing.addView(pairButton, new LinearLayout.LayoutParams(-1, dp(48)));
-        TextView pairStatus = uiText("如未收到配对码通知，可点击下方按钮打开本应用通知设置。", 11, TXT_DIM, false);
+        TextView pairStatus = uiText("请允许本应用发送通知；配对码需要在本应用弹出的通知中手动输入。", 11, TXT_DIM, false);
         pairStatus.setPadding(0, dp(9), 0, 0);
         pairing.addView(pairStatus);
-        Button notificationSettings = smallBtn("打开通知");
+        Button notificationSettings = smallBtn("通知权限设置");
         notificationSettings.setOnClickListener(v -> {
             try {
                 android.content.Intent intent = new android.content.Intent("android.settings.APP_NOTIFICATION_SETTINGS");
@@ -314,21 +561,21 @@ new_method = r'''    private View buildUi() {
         // Keep an in-memory log buffer for diagnostic copy actions without a
         // separate tools/log panel on the wireless-debugging page.
         mLog = new TextView(this);
-        mLog.setTextSize(12);
+        mLog.setTextSize(12 * mTextScale);
         mLog.setTextColor(0xFFC3C7D0);
         mLog.setTypeface(Typeface.MONOSPACE);
         mLog.setTextIsSelectable(true);
 
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setPadding(dp(16), dp(12), dp(16), dp(108));
+        settings.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(mFloatingNavigation ? 108 : 76));
         addPageTitle(settings, "关于应用");
 
         LinearLayout aboutHeader = card();
         aboutHeader.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout appIdentity = new LinearLayout(this);
         appIdentity.setGravity(Gravity.CENTER_VERTICAL);
-        TextView appMark = uiText("◈", 30, ACCENT2, true);
+        TextView appMark = uiText("◈", 30 * mIconScale, ACCENT2, true);
         appMark.setGravity(Gravity.CENTER);
         appMark.setBackground(round(CARD2, 18));
         appIdentity.addView(appMark, new LinearLayout.LayoutParams(dp(58), dp(58)));
@@ -354,12 +601,19 @@ new_method = r'''    private View buildUi() {
         appPermissions.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(appPermissions, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
                 v -> onChipClick());
-        addMenuRow(appPermissions, "▧", "通知读取", "用于自动读取无线调试配对码", "›", false, false,
+        addMenuRow(appPermissions, "▧", "通知权限", "用于显示无线调试配对码输入通知", "›", false, false,
                 v -> {
-                    try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
-                    catch (Throwable t) { toast("无法打开通知读取设置"); }
+                    try {
+                        android.content.Intent intent = new android.content.Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+                        intent.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+                        intent.putExtra("app_package", getPackageName());
+                        startActivity(intent);
+                    } catch (Throwable t) {
+                        try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + getPackageName()))); }
+                        catch (Throwable ignored) { toast("无法打开通知权限设置"); }
+                    }
                 });
-        addRootSwitchRow(appPermissions);
         settings.addView(appPermissions, cardLp());
 
         LinearLayout appInfo = card();
@@ -397,7 +651,7 @@ new_method = r'''    private View buildUi() {
             item.setGravity(Gravity.CENTER);
             item.setOrientation(LinearLayout.HORIZONTAL);
             item.setPadding(dp(5), 0, dp(5), 0);
-            TextView icon = uiText(navGlyphs[i], 22, TXT_DIM, false);
+            TextView icon = uiText(navGlyphs[i], 22 * mIconScale, TXT_DIM, false);
             icon.setGravity(Gravity.CENTER);
             TextView caption = uiText(navNames[i], 10, BG, true);
             caption.setPadding(dp(3), 0, dp(2), 0);
@@ -447,17 +701,105 @@ new_method = r'''    private View buildUi() {
         return page;
     }
 
+    private void animatePageIn(View page) {
+        if (page == null) return;
+        page.animate().cancel();
+        page.setVisibility(View.VISIBLE);
+        if (mMotionLevel >= 2) {
+            page.setAlpha(1f);
+            page.setScaleX(1f);
+            page.setScaleY(1f);
+            page.setTranslationY(0f);
+            return;
+        }
+        boolean reduced = mMotionLevel == 1;
+        page.setAlpha(reduced ? 0.88f : 0f);
+        page.setScaleX(1f);
+        page.setScaleY(1f);
+        page.setTranslationY(reduced ? dp(4) : dp(18));
+        page.animate().alpha(1f).translationY(0f)
+                .setDuration(reduced ? 110 : 280)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(reduced ? 1f : 1.7f))
+                .start();
+    }
+
+    private void animatePageOut(final View page, final int pageIndex) {
+        if (page == null) return;
+        page.animate().cancel();
+        if (mMotionLevel >= 2) {
+            if (mSelectedPage != pageIndex) page.setVisibility(View.GONE);
+            page.setAlpha(1f);
+            page.setScaleX(1f);
+            page.setScaleY(1f);
+            page.setTranslationY(0f);
+            return;
+        }
+        boolean reduced = mMotionLevel == 1;
+        page.animate().alpha(0f).translationY(reduced ? 0f : -dp(5))
+                .setDuration(reduced ? 80 : 120)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(() -> {
+                    if (mSelectedPage != pageIndex) {
+                        page.setVisibility(View.GONE);
+                        page.setAlpha(1f);
+                        page.setScaleX(1f);
+                        page.setScaleY(1f);
+                        page.setTranslationY(0f);
+                    }
+                }).start();
+    }
+
     private void selectPage(int index) {
         if (mPages == null || index < 0 || index >= mPages.length) return;
+        boolean alreadyVisible = mPages[index].getVisibility() == View.VISIBLE;
         mSelectedPage = index;
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt("active_page", index).apply();
-        if (mThemePage != null) mThemePage.setVisibility(View.GONE);
+        if (mThemePage != null) {
+            mThemePage.animate().cancel();
+            mThemePage.setVisibility(View.GONE);
+            mThemePage.setAlpha(1f);
+            mThemePage.setScaleX(1f);
+            mThemePage.setScaleY(1f);
+            mThemePage.setTranslationY(0f);
+        }
         if (mNavigation != null) mNavigation.setVisibility(View.VISIBLE);
         for (int i = 0; i < mPages.length; i++) {
-            mPages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
+            if (i != index) {
+                if (mPages[i].getVisibility() == View.VISIBLE) {
+                    animatePageOut(mPages[i], i);
+                } else {
+                    mPages[i].animate().cancel();
+                    mPages[i].setAlpha(1f);
+                    mPages[i].setScaleX(1f);
+                    mPages[i].setScaleY(1f);
+                    mPages[i].setTranslationY(0f);
+                }
+            }
+            mNavItems[i].animate().cancel();
             mNavItems[i].setBackground(round(i == index ? ACCENT : 0x0022262F, 28));
+            if (mMotionLevel == 0) {
+                mNavItems[i].animate().scaleX(i == index ? 1.04f : 1f)
+                        .scaleY(i == index ? 1.04f : 1f)
+                        .translationY(i == index ? -dp(2) : 0f)
+                        .setDuration(210)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.15f))
+                        .start();
+            } else {
+                mNavItems[i].setScaleX(1f);
+                mNavItems[i].setScaleY(1f);
+                mNavItems[i].setTranslationY(0f);
+            }
             mNavIcons[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
             mNavLabels[i].setVisibility(mShowAllNavLabels || i == index ? View.VISIBLE : View.GONE);
+            mNavLabels[i].setTextColor(i == index ? 0xFF273B5B : TXT_DIM);
+            mNavItems[i].setSelected(i == index);
+            mNavItems[i].setContentDescription(mNavLabels[i].getText());
+        }
+        // A page can remain VISIBLE after its outgoing animation has faded it to alpha 0.
+        // Re-enter it when selection returns during or after that transition.
+        if (!alreadyVisible || mPages[index].getAlpha() < 0.99f
+                || Math.abs(mPages[index].getTranslationY()) > 1f) {
+            animatePageIn(mPages[index]);
         }
     }
 
@@ -472,13 +814,93 @@ new_method = r'''    private View buildUi() {
     }
 
     private void chooseLanguage() {
-        String[] choices = {"简体中文", "English"};
-        new android.app.AlertDialog.Builder(this).setTitle("语言 / Language")
-                .setSingleChoiceItems(choices, isEnglish() ? 1 : 0, (dialog, which) -> {
-                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("english", which == 1).apply();
-                    dialog.dismiss();
-                    recreate();
-                }).setNegativeButton(isEnglish() ? "Cancel" : "取消", null).show();
+        openLanguagePage();
+    }
+
+    private void openLanguagePage() {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", true).apply();
+        if (mPages != null) for (int i = 0; i < mPages.length; i++) {
+            if (mPages[i].getVisibility() == View.VISIBLE) animatePageOut(mPages[i], i);
+        }
+        if (mNavigation != null) mNavigation.setVisibility(View.GONE);
+        if (mThemePage != null) {
+            android.view.ViewParent parent = mThemePage.getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) parent).removeView(mThemePage);
+            }
+        }
+        mThemePage = createLanguagePage();
+        attachNestedPage(mThemePage);
+        animatePageIn(mThemePage);
+    }
+
+    private View createLanguagePage() {
+        FrameLayout page = new FrameLayout(this);
+        page.setBackgroundColor(BG);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(28));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = uiText("‹", 34 * mIconScale, TXT, false);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(round(CARD, 24));
+        top.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        back.setOnClickListener(v -> closeThemePage());
+        TextView title = uiText("语言设置", 26, TXT, false);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleLp.leftMargin = dp(14);
+        top.addView(title, titleLp);
+        content.addView(top);
+
+        TextView subtitle = uiText("选择应用界面使用的语言", 13, TXT_DIM, false);
+        subtitle.setPadding(dp(4), dp(14), dp(4), dp(12));
+        content.addView(subtitle);
+
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        options.setPadding(dp(14), dp(8), dp(14), dp(8));
+        options.setBackground(round(CARD, 24));
+
+        boolean english = isEnglish();
+        String[] names = {"简体中文", "English"};
+        String[] descriptions = {"使用简体中文显示应用界面", "Display the app interface in English"};
+        for (int i = 0; i < names.length; i++) {
+            final int selected = i;
+            boolean active = (i == 1) == english;
+            LinearLayout option = new LinearLayout(this);
+            option.setGravity(Gravity.CENTER_VERTICAL);
+            option.setPadding(dp(12), dp(12), dp(12), dp(12));
+            option.setBackground(round(active ? CARD2 : CARD, 16));
+            LinearLayout textGroup = new LinearLayout(this);
+            textGroup.setOrientation(LinearLayout.VERTICAL);
+            textGroup.addView(uiText(names[i], 16, TXT, true));
+            TextView description = uiText(descriptions[i], 12, TXT_DIM, false);
+            description.setPadding(0, dp(4), 0, 0);
+            textGroup.addView(description);
+            option.addView(textGroup, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView mark = uiText(active ? "✓" : "○", 22, active ? ACCENT : TXT_DIM, true);
+            mark.setGravity(Gravity.CENTER);
+            option.addView(mark, new LinearLayout.LayoutParams(dp(36), dp(36)));
+            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(-1, -2);
+            optionLp.topMargin = dp(5);
+            optionLp.bottomMargin = dp(5);
+            options.addView(option, optionLp);
+            option.setOnClickListener(v -> {
+                getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                        .putBoolean("english", selected == 1)
+                        .putBoolean("theme_open", false).apply();
+                recreate();
+            });
+        }
+        content.addView(options);
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        page.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        return page;
     }
 
     private String tr(String value) {
@@ -559,6 +981,11 @@ new_method = r'''    private View buildUi() {
             case "仅显示选中项": return "Selected only";
             case "始终显示": return "Always show";
             case "触觉反馈": return "Haptic feedback";
+            case "动态效果": return "Motion effects";
+            case "完整": return "Full";
+            case "简化": return "Reduced";
+            case "动态效果会在页面切换时显示。": return "Motion effects are shown during page transitions.";
+            case "简化会缩短页面过渡并移除缩放和弹跳；关闭会立即切换页面。": return "Reduced shortens transitions and removes scaling and bounce; off switches pages immediately.";
             case "开启": return "On";
             case "关闭": return "Off";
             case "强调对比度": return "Boost contrast";
@@ -577,6 +1004,63 @@ new_method = r'''    private View buildUi() {
             case "设置界面对比度并可恢复默认外观。": return "Adjust interface contrast or restore the default appearance.";
             case "本工具没有内置第三方主题包商店。": return "This utility does not include a third-party theme store.";
             case "重置主题": return "Reset theme";
+            case "文字与图标": return "Text & icons";
+            case "交互反馈": return "Interaction feedback";
+            case "图标大小": return "Icon size";
+            case "调整导航、页面和菜单图标的大小。": return "Adjust navigation, page and menu icon sizes.";
+            case "自定义强调色会覆盖预设主题色；选择预设色可恢复。": return "A custom accent overrides the preset. Select a preset to restore it.";
+            case "调整自定义强调色": return "Customize accent color";
+            case "色相": return "Hue";
+            case "饱和度": return "Saturation";
+            case "亮度": return "Brightness";
+            case "自定义强调色": return "Custom accent";
+            case "应用": return "Apply";
+            case "恢复预设": return "Restore preset";
+            case "较小": return "Small";
+            case "较大": return "Large";
+            case "更小": return "Smaller";
+            case "更大": return "Larger";
+            case "最大": return "Largest";
+            case "极紧凑": return "Extra compact";
+            case "极宽松": return "Extra spacious";
+            case "特大": return "Extra large";
+            case "超大": return "Maximum";
+            case "文字行距": return "Line spacing";
+            case "独立控制说明文字和列表摘要的行间距；提供五档比例。" : return "Adjust paragraph and list-summary spacing independently.";
+            case "页面左右边距": return "Page side margins";
+            case "窄边距": return "Narrow";
+            case "宽边距": return "Wide";
+            case "调整首页、终端、无线调试、关于及主题设置页面的内容左右留白。": return "Adjust horizontal content margins on all main pages.";
+            case "从较小到超大调整全局文字比例，包含标题、说明、按钮及终端日志。": return "Scale titles, descriptions, buttons and terminal logs from small to maximum.";
+            case "通知权限设置": return "Notification settings";
+            case "请允许本应用发送通知；配对码需要在本应用弹出的通知中手动输入。": return "Allow notifications, then enter the six-digit pairing code in this app's notification.";
+            case "在本应用内开始配对。启用无线调试后，点按“无线调试”中的“使用配对码配对设备”。本应用会显示可输入六位配对码的通知；请在通知中手动输入系统显示的配对码。": return "Start pairing here. Enable Wireless debugging, choose “Pair device with pairing code”, then enter the six-digit code in this app's notification.";
+            case "当前：简体中文 · 点击切换界面语言": return "Current: Simplified Chinese · Tap to change language";
+            case "Shizuku 已运行并获授权": return "Shizuku running · Authorized";
+            case "Shizuku 运行中 · 尚未授权": return "Shizuku running · Not authorized";
+            case "Shizuku 未运行": return "Shizuku not running";
+            case "Shizuku 服务运行且应用授权已获得": return "Shizuku is running and this app is authorized";
+            case "Shizuku 服务已运行，但应用尚未获得授权": return "Shizuku is running, but this app is not authorized";
+            case "Shizuku 未运行；无线调试 ADB Shell 已连接（uid=shell，尚非 Root）": return "Shizuku is stopped; wireless ADB Shell is connected (uid=shell, not Root)";
+            case "Shizuku 未运行；无线调试配对不等于 Shell 已连接": return "Shizuku is stopped; pairing does not mean a Shell connection is ready";
+            case "🟢 已授权": return "🟢 Authorized";
+            case "🟠 运行中·未授权": return "🟠 Running · Not authorized";
+            case "🔴 未运行": return "🔴 Not running";
+            case "🟢 ADB Shell 可用": return "🟢 ADB Shell ready";
+            case "🔴 尚无 Shell 通道": return "🔴 No Shell connection";
+            case "Root Shell 执行": return "Run commands as Root";
+            case "开始配对": return "Start pairing";
+            case "打开开发者选项": return "Open developer options";
+            case "Root Shell 已启用；执行命令将尝试使用 Root 权限。": return "Root Shell is enabled; commands will attempt Root execution.";
+            case "默认关闭；仅在确有需要且设备已具备 Root 时启用。": return "Off by default. Enable only when needed and the device has Root access.";
+            case "当前方案：": return "Current scheme: ";
+            case "更改方案 ▴": return "Change scheme ▴";
+            case " · 更改方案 ▾": return " · Change scheme ▾";
+            case "无线调试 Shell（非 Root）": return "Wireless debugging Shell (not Root)";
+            case " · 可用": return " · Ready";
+            case " · 未授权": return " · Not authorized";
+            case "无线调试 Shell · 可用（uid=shell，非 Root）": return "Wireless debugging Shell ready (uid=shell, not Root)";
+            case "无线调试 Shell · 未建立": return "Wireless debugging Shell not connected";
 
             case "语言 / Language": return "Language";
             case "当前：": return "Current: ";
@@ -636,25 +1120,34 @@ new_method = r'''    private View buildUi() {
         try { shizukuRunning = rikka.shizuku.Shizuku.pingBinder(); } catch (Throwable ignored) {}
         try { shizukuGranted = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED; } catch (Throwable ignored) {}
         boolean wirelessEnabled = mAdbShellReady;
+        String shizukuStatus = shizukuGranted
+                ? "Shizuku 已运行并获授权"
+                : (shizukuRunning ? "Shizuku 运行中 · 尚未授权" : "Shizuku 未运行");
+        int shizukuStatusColor = shizukuGranted ? 0xFF9BE6B0
+                : (shizukuRunning ? 0xFFFFC36B : 0xFFFF9A9A);
         if (mChip != null) {
-            mChip.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
-            mChip.setTextColor(shizukuRunning ? 0xFF9BE6B0 : 0xFFFF9A9A);
+            mChip.setText(tr(shizukuStatus));
+            mChip.setTextColor(shizukuStatusColor);
         }
         if (mStateLine != null) {
-            mStateLine.setText(shizukuRunning ? "Shizuku 已就绪" : "Shizuku 未运行");
-            mStateLine.setTextColor(shizukuRunning ? 0xFF245B3A : 0xFF8A3030);
+            mStateLine.setText(tr(shizukuStatus));
+            mStateLine.setTextColor(shizukuGranted ? 0xFF245B3A
+                    : (shizukuRunning ? 0xFF76551F : 0xFF8A3030));
         }
         String permissionHint = shizukuGranted
-                ? "Shizuku Binder 与应用授权已就绪"
-                : (wirelessEnabled ? "无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
-                : "无线调试配对不等于 Shell 已连接；请完成连接验证");
-        if (mHomePermissionHint != null) mHomePermissionHint.setText(permissionHint);
+                ? "Shizuku 服务运行且应用授权已获得"
+                : (shizukuRunning ? "Shizuku 服务已运行，但应用尚未获得授权"
+                : (wirelessEnabled ? "Shizuku 未运行；无线调试 ADB Shell 已连接（uid=shell，尚非 Root）"
+                : "Shizuku 未运行；无线调试配对不等于 Shell 已连接"));
+        if (mHomePermissionHint != null) mHomePermissionHint.setText(tr(permissionHint));
         if (mShizukuStatusValue != null) {
-            mShizukuStatusValue.setText(shizukuGranted ? "🟢 Shizuku 授权" : "🔴 Shizuku 授权");
-            mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A : 0xFFFF7777);
+            mShizukuStatusValue.setText(tr(shizukuGranted ? "🟢 已授权"
+                    : (shizukuRunning ? "🟠 运行中·未授权" : "🔴 未运行")));
+            mShizukuStatusValue.setTextColor(shizukuGranted ? 0xFF78D99A
+                    : (shizukuRunning ? 0xFFFFC36B : 0xFFFF7777));
         }
         if (mWirelessStatusValue != null) {
-            mWirelessStatusValue.setText(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道");
+            mWirelessStatusValue.setText(tr(wirelessEnabled ? "🟢 ADB Shell 可用" : "🔴 尚无 Shell 通道"));
             mWirelessStatusValue.setTextColor(wirelessEnabled ? 0xFF78D99A : 0xFFFF7777);
         }
         refreshExecutionSchemePicker();
@@ -666,7 +1159,9 @@ new_method = r'''    private View buildUi() {
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(14), dp(10), dp(14), dp(10));
         tile.setBackground(round(CARD, 22));
-        TextView valueText = uiText(value, 20, TXT, true);
+        TextView valueText = uiText(value, 14, TXT, true);
+        valueText.setMaxLines(2);
+        valueText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if ("Shizuku 授权".equals(caption)) mShizukuStatusValue = valueText;
         if ("无线调试授权".equals(caption)) mWirelessStatusValue = valueText;
         TextView captionText = uiText(caption, 11, TXT_DIM, false);
@@ -703,7 +1198,7 @@ new_method = r'''    private View buildUi() {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(14), dp(12), dp(14), dp(12));
         row.setBackground(roundedCorners(CARD, first ? 23 : 6, last ? 23 : 6));
-        TextView icon = uiText(glyph, 20, ACCENT2, true);
+        TextView icon = uiText(glyph, 20 * mIconScale, ACCENT2, true);
         icon.setGravity(Gravity.CENTER);
         icon.setBackground(round(CARD2, 14));
         row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -716,7 +1211,7 @@ new_method = r'''    private View buildUi() {
         if (summary != null && !summary.isEmpty()) {
             TextView supporting = uiText(summary, 12, TXT_DIM, false);
             supporting.setGravity(Gravity.TOP);
-            supporting.setLineSpacing(dp(2), 1f);
+            supporting.setLineSpacing(dp(Math.round(2 * mLineSpacingScale)), mLineSpacingScale);
             supporting.setMaxLines(3);
             words.addView(supporting, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -733,34 +1228,6 @@ new_method = r'''    private View buildUi() {
             row.setClickable(true);
             row.setOnClickListener(listener);
         }
-    }
-
-    private void addRootSwitchRow(LinearLayout group) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(14), dp(12), dp(14), dp(12));
-        row.setBackground(roundedCorners(CARD, 23, 23));
-        TextView icon = uiText("⌘", 20, ACCENT2, true);
-        icon.setGravity(Gravity.CENTER);
-        icon.setBackground(round(CARD2, 14));
-        row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(dp(12), 0, dp(6), 0);
-        words.addView(uiText("Shell Root 权限", 16, TXT, false));
-        TextView summary = uiText("默认关闭；需要时在终端页手动启用", 12, TXT_DIM, false);
-        words.addView(summary);
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(this);
-        toggle.setChecked(mRootSw != null && mRootSw.isChecked());
-        toggle.setOnCheckedChangeListener((button, checked) -> {
-            if (mRootSw != null) mRootSw.setChecked(checked);
-            summary.setText(checked ? "已启用 Root Shell 执行" : "默认关闭；需要时手动启用");
-        });
-        row.addView(toggle);
-        row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
-        group.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private GradientDrawable roundedCorners(int color, float top, float bottom) {
@@ -864,7 +1331,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         else {
             refreshExecutionSchemePicker();
             mSchemePanel.setVisibility(View.VISIBLE);
-            mRootState.setText("更改方案 ▴");
+            mRootState.setText(tr("更改方案 ▴"));
         }
     }
 
@@ -876,7 +1343,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
     private void updateExecutionSchemeLabel() {
         if (mRootState == null) return;
         String name = mExecutionScheme == 0 ? "Shizuku 授权" : "无线调试 Shell（非 Root）";
-        mRootState.setText("当前方案：" + name + " · 更改方案 ▾");
+        mRootState.setText(tr("当前方案：") + tr(name) + tr(" · 更改方案 ▾"));
         if (mSchemeShizukuOption != null) mSchemeShizukuOption.setBackground(
                 round(mExecutionScheme == 0 ? 0xFF454052 : 0x00292D38, 12));
         if (mSchemeAdbOption != null) mSchemeAdbOption.setBackground(
@@ -893,12 +1360,12 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         if (mSchemeShizukuOption != null) {
             mSchemeShizukuOption.setEnabled(shizukuReady);
             mSchemeShizukuOption.setAlpha(shizukuReady ? 1f : 0.38f);
-            mSchemeShizukuOption.setText("Shizuku 授权" + (shizukuReady ? " · 可用" : " · 未授权"));
+            mSchemeShizukuOption.setText(tr("Shizuku 授权") + (shizukuReady ? tr(" · 可用") : tr(" · 未授权")));
         }
         if (mSchemeAdbOption != null) {
             mSchemeAdbOption.setEnabled(mAdbShellReady);
             mSchemeAdbOption.setAlpha(mAdbShellReady ? 1f : 0.38f);
-            mSchemeAdbOption.setText(mAdbShellReady ? "无线调试 Shell · 可用（uid=shell，非 Root）" : "无线调试 Shell · 未建立");
+            mSchemeAdbOption.setText(tr(mAdbShellReady ? "无线调试 Shell · 可用（uid=shell，非 Root）" : "无线调试 Shell · 未建立"));
         }
         updateExecutionSchemeLabel();
     }
@@ -977,21 +1444,42 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void loadAppearancePrefs() {
         android.content.SharedPreferences p = getSharedPreferences("ui_preferences", MODE_PRIVATE);
-        mExecutionScheme = p.getInt("execution_scheme", 0);
+        int savedExecutionScheme = p.getInt("execution_scheme", 0);
+        mExecutionScheme = savedExecutionScheme == 1 ? 1 : 0;
         mThemeMode = p.getInt("theme_mode", 0);
         mThemeColor = p.getInt("theme_color", 0);
         mPaletteStyle = p.getInt("palette_style", 0);
         mBackgroundStyle = p.getInt("background_style", 0);
-        mTextSizeChoice = p.getInt("text_size", 1);
+        int savedTextSize = p.getInt("text_size", 1);
+        if (!p.getBoolean("text_size_v2", false)) {
+            savedTextSize = Math.max(0, Math.min(4, savedTextSize)) + 1;
+            p.edit().putInt("text_size", savedTextSize).putBoolean("text_size_v2", true).apply();
+        }
+        mTextSizeChoice = Math.max(0, Math.min(6, savedTextSize));
+        mIconSizeChoice = p.getInt("icon_size", 1);
+        mCustomAccentColor = p.getInt("custom_accent_color", 0);
         mCardShapeChoice = p.getInt("card_shape", 1);
         mCardSpacingChoice = p.getInt("card_spacing", 1);
+        int savedLineSpacing = p.getInt("line_spacing", 1);
+        if (!p.getBoolean("line_spacing_v2", false)) {
+            savedLineSpacing = Math.max(0, Math.min(2, savedLineSpacing)) + 1;
+            p.edit().putInt("line_spacing", savedLineSpacing).putBoolean("line_spacing_v2", true).apply();
+        }
+        mLineSpacingChoice = Math.max(0, Math.min(4, savedLineSpacing));
+        mPageInsetChoice = p.getInt("page_inset", 1);
         mFloatingNavigation = p.getBoolean("floating_navigation", true);
         mShowAllNavLabels = p.getBoolean("show_all_nav_labels", false);
         mCompactTopBar = p.getBoolean("compact_top_bar", false);
         mHaptics = p.getBoolean("haptics", true);
+        mMotionLevel = Math.max(0, Math.min(2, p.getInt("motion_level", 1)));
         mHighContrast = p.getBoolean("high_contrast", false);
         mThemeCategory = p.getInt("theme_category", 0);
-        mTextScale = mTextSizeChoice == 0 ? 0.92f : (mTextSizeChoice == 2 ? 1.10f : 1.0f);
+        mTextSizeChoice = Math.max(0, Math.min(6, mTextSizeChoice));
+        mLineSpacingChoice = Math.max(0, Math.min(4, mLineSpacingChoice));
+        mTextScale = 0.80f + mTextSizeChoice * 0.10f;
+        mLineSpacingScale = new float[]{0.80f, 0.90f, 1.0f, 1.15f, 1.30f}[mLineSpacingChoice];
+        mPageInset = mPageInsetChoice == 0 ? 12f : (mPageInsetChoice == 2 ? 22f : 16f);
+        mIconScale = mIconSizeChoice == 0 ? 0.88f : (mIconSizeChoice == 2 ? 1.16f : 1.0f);
         mCardRadius = mCardShapeChoice == 0 ? 16f : (mCardShapeChoice == 2 ? 30f : 24f);
         mCardSpacing = mCardSpacingChoice == 0 ? 10f : (mCardSpacingChoice == 2 ? 19f : 14f);
         applyThemeColors();
@@ -1036,6 +1524,27 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             TXT = 0xFF1B1D24;
             TXT_DIM = mHighContrast ? 0xFF454A57 : 0xFF626775;
         }
+
+        if (mCustomAccentColor != 0) {
+            ACCENT = mCustomAccentColor;
+            float[] customHsv = new float[3];
+            android.graphics.Color.colorToHSV(mCustomAccentColor, customHsv);
+            customHsv[2] = dark ? 0.90f : 0.48f;
+            ACCENT2 = android.graphics.Color.HSVToColor(customHsv);
+        }
+        applySystemBarColors(dark);
+    }
+
+    private void applySystemBarColors(boolean dark) {
+        android.view.Window window = getWindow();
+        if (window == null) return;
+        window.setStatusBarColor(BG);
+        window.setNavigationBarColor(BG);
+        android.view.View decor = window.getDecorView();
+        int flags = decor.getSystemUiVisibility();
+        flags &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (!dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(flags);
     }
 
     private String appVersionName() {
@@ -1049,19 +1558,131 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 
     private void openThemePage() {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", true).apply();
-        if (mPages != null) for (View page : mPages) page.setVisibility(View.GONE);
+        if (mPages != null) for (int i = 0; i < mPages.length; i++) {
+            if (mPages[i].getVisibility() == View.VISIBLE) animatePageOut(mPages[i], i);
+        }
         if (mNavigation != null) mNavigation.setVisibility(View.GONE);
-        if (mThemePage != null) mThemePage.setVisibility(View.VISIBLE);
+        if (mThemePage != null) {
+            android.view.ViewParent parent = mThemePage.getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) parent).removeView(mThemePage);
+            }
+        }
+        mThemePage = createThemePage();
+        attachNestedPage(mThemePage);
+        animatePageIn(mThemePage);
+    }
+
+    private void attachNestedPage(View page) {
+        android.view.View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot instanceof android.view.ViewGroup) {
+            android.view.ViewGroup host = (android.view.ViewGroup) contentRoot;
+            if (host.getChildCount() > 0 && host.getChildAt(0) instanceof android.view.ViewGroup) {
+                android.view.ViewGroup root = (android.view.ViewGroup) host.getChildAt(0);
+                root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            }
+        }
     }
 
     private void closeThemePage() {
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putBoolean("theme_open", false).apply();
-        if (mThemePage != null) mThemePage.setVisibility(View.GONE);
+        if (mThemePage != null) {
+            mThemePage.animate().cancel();
+            mThemePage.setVisibility(View.GONE);
+            mThemePage.setAlpha(1f);
+            mThemePage.setScaleX(1f);
+            mThemePage.setScaleY(1f);
+            mThemePage.setTranslationY(0f);
+        }
         selectPage(3);
     }
 
+    private void saveThemeColor(int value) {
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                .putInt("theme_color", value).remove("custom_accent_color").apply();
+        recreate();
+    }
+
+    private void showCustomAccentPicker() {
+        float[] hsv = new float[3];
+        int baseColor = mCustomAccentColor != 0 ? mCustomAccentColor : themeSwatchColor(mThemeColor);
+        android.graphics.Color.colorToHSV(baseColor, hsv);
+
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), dp(4));
+        TextView preview = uiText("#" + String.format(java.util.Locale.ROOT, "%06X", baseColor & 0xFFFFFF),
+                14, 0xFF273B5B, true);
+        preview.setGravity(Gravity.CENTER);
+        preview.setBackground(round(baseColor, 18));
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, dp(48));
+        previewLp.bottomMargin = dp(10);
+        form.addView(preview, previewLp);
+
+        android.widget.SeekBar hue = new android.widget.SeekBar(this);
+        hue.setMax(359);
+        hue.setProgress(Math.max(0, Math.min(359, Math.round(hsv[0]))));
+        android.widget.SeekBar saturation = new android.widget.SeekBar(this);
+        saturation.setMax(100);
+        saturation.setProgress(Math.max(0, Math.min(100,
+                Math.round((hsv[1] - 0.20f) / 0.65f * 100f))));
+        android.widget.SeekBar brightness = new android.widget.SeekBar(this);
+        brightness.setMax(100);
+        brightness.setProgress(Math.max(0, Math.min(100,
+                Math.round((hsv[2] - 0.85f) / 0.15f * 100f))));
+
+        form.addView(uiText("色相", 12, TXT_DIM, false));
+        form.addView(hue, new LinearLayout.LayoutParams(-1, dp(38)));
+        form.addView(uiText("饱和度", 12, TXT_DIM, false));
+        form.addView(saturation, new LinearLayout.LayoutParams(-1, dp(38)));
+        form.addView(uiText("亮度", 12, TXT_DIM, false));
+        form.addView(brightness, new LinearLayout.LayoutParams(-1, dp(38)));
+
+        final int[] selectedColor = {baseColor};
+        Runnable refreshPreview = () -> {
+            float saturationValue = 0.20f + saturation.getProgress() / 100f * 0.65f;
+            float brightnessValue = 0.85f + brightness.getProgress() / 100f * 0.15f;
+            selectedColor[0] = android.graphics.Color.HSVToColor(
+                    new float[]{hue.getProgress(), saturationValue, brightnessValue});
+            preview.setBackground(round(selectedColor[0], 18));
+            preview.setText("#" + String.format(java.util.Locale.ROOT, "%06X",
+                    selectedColor[0] & 0xFFFFFF));
+        };
+        android.widget.SeekBar.OnSeekBarChangeListener listener =
+                new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar seekBar,
+                    int progress, boolean fromUser) { refreshPreview.run(); }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+        };
+        hue.setOnSeekBarChangeListener(listener);
+        saturation.setOnSeekBarChangeListener(listener);
+        brightness.setOnSeekBarChangeListener(listener);
+        refreshPreview.run();
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(tr("自定义强调色"))
+                .setView(form)
+                .setPositiveButton(tr("应用"), (dialog, which) -> {
+                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                            .putInt("custom_accent_color", selectedColor[0]).apply();
+                    recreate();
+                })
+                .setNeutralButton(tr("恢复预设"), (dialog, which) -> {
+                    getSharedPreferences("ui_preferences", MODE_PRIVATE).edit()
+                            .remove("custom_accent_color").apply();
+                    recreate();
+                })
+                .setNegativeButton(tr("取消"), null)
+                .show();
+    }
+
     private void saveThemeInt(String key, int value) {
-        getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt(key, value).apply();
+        android.content.SharedPreferences.Editor editor =
+                getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt(key, value);
+        if ("text_size".equals(key)) editor.putBoolean("text_size_v2", true);
+        if ("line_spacing".equals(key)) editor.putBoolean("line_spacing_v2", true);
+        editor.apply();
         recreate();
     }
 
@@ -1084,11 +1705,11 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(28));
+        content.setPadding(dp(mPageInset), dp(12), dp(mPageInset), dp(28));
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = uiText("‹", 34, TXT, false);
+        TextView back = uiText("‹", 34 * mIconScale, TXT, false);
         back.setGravity(Gravity.CENTER);
         back.setBackground(round(CARD, 24));
         top.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -1138,7 +1759,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         swatches.setGravity(Gravity.CENTER_VERTICAL);
         for (int i = 0; i < 4; i++) {
             View dot = new View(this);
-            dot.setBackground(round(themeSwatchColor(i), 20));
+            dot.setBackground(round(i == mThemeColor ? ACCENT : themeSwatchColor(i), 20));
             LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(18), dp(18));
             dotLp.rightMargin = dp(7);
             swatches.addView(dot, dotLp);
@@ -1148,14 +1769,14 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         previewText.addView(swatches, swatchLp);
         TextView note = uiText("预览设置会应用到当前工具界面。", 11, TXT_DIM, false);
         note.setPadding(0, dp(5), 0, 0);
-        note.setLineSpacing(dp(2), 1f);
+        note.setLineSpacing(dp(Math.round(2 * mLineSpacingScale)), mLineSpacingScale);
         previewText.addView(note);
         preview.addView(previewText, new LinearLayout.LayoutParams(0, -2, 1f));
         LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, -2);
         previewLp.topMargin = dp(16);
         content.addView(preview, previewLp);
 
-        String[] names = {"颜色", "背景", "图标文字", "首页卡片", "顶部栏", "底栏导航", "交互手势", "界面细节", "主题包"};
+        String[] names = {"颜色", "背景", "文字与图标", "首页卡片", "顶部栏", "底栏导航", "交互反馈", "界面细节", "主题包"};
         String[] glyphs = {"◉", "▧", "Aa", "⌂", "▤", "▬", "↔", "▣", "◌"};
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
@@ -1172,13 +1793,14 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 tile.setGravity(Gravity.CENTER);
                 tile.setPadding(dp(3), dp(8), dp(3), dp(8));
                 tile.setBackground(round(index == mThemeCategory ? ACCENT : CARD2, 17));
-                TextView glyph = uiText(glyphs[index], 21, index == mThemeCategory ? 0xFF273B5B : TXT, true);
+                TextView glyph = uiText(glyphs[index], 21 * mIconScale, index == mThemeCategory ? 0xFF273B5B : TXT, true);
                 glyph.setGravity(Gravity.CENTER);
                 TextView caption = uiText(names[index], 11, index == mThemeCategory ? 0xFF273B5B : TXT, false);
                 caption.setGravity(Gravity.CENTER);
                 tile.addView(glyph);
                 tile.addView(caption);
-                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, dp(76), 1f);
+                tile.setMinimumHeight(dp(76));
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
                 tileLp.setMargins(dp(3), dp(3), dp(3), dp(3));
                 row.addView(tile, tileLp);
                 mThemeCategoryTiles[index] = tile;
@@ -1206,7 +1828,7 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
         if (mThemeCategoryTiles == null || mThemeContentHost == null) return;
         mThemeCategory = Math.max(0, Math.min(8, index));
         getSharedPreferences("ui_preferences", MODE_PRIVATE).edit().putInt("theme_category", mThemeCategory).apply();
-        String[] names = {"颜色", "背景", "图标文字", "首页卡片", "顶部栏", "底栏导航", "交互手势", "界面细节", "主题包"};
+        String[] names = {"颜色", "背景", "文字与图标", "首页卡片", "顶部栏", "底栏导航", "交互反馈", "界面细节", "主题包"};
         String[] glyphs = {"◉", "▧", "Aa", "⌂", "▤", "▬", "↔", "▣", "◌"};
         for (int i = 0; i < mThemeCategoryTiles.length; i++) {
             boolean selected = i == mThemeCategory;
@@ -1232,11 +1854,17 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                         index -> saveThemeInt("theme_mode", index));
                 addThemeChoiceGroup(panel, "主题色",
                         new String[]{"冰蓝", "暖杏", "玫瑰", "薰衣草"}, mThemeColor,
-                        index -> saveThemeInt("theme_color", index));
+                        index -> saveThemeColor(index));
                 addThemeChoiceGroup(panel, "色彩风格",
                         new String[]{"TonalSpot", "Neutral", "Vibrant", "Expressive"}, mPaletteStyle,
                         index -> saveThemeInt("palette_style", index));
                 panel.addView(uiText("色彩标准 · SPEC_2025", 12, TXT_DIM, false));
+                panel.addView(uiText("自定义强调色会覆盖预设主题色；选择预设色可恢复。", 12, TXT_DIM, false));
+                Button customAccent = smallBtn("调整自定义强调色");
+                LinearLayout.LayoutParams customAccentLp = new LinearLayout.LayoutParams(-1, dp(46));
+                customAccentLp.topMargin = dp(10);
+                customAccent.setOnClickListener(v -> showCustomAccentPicker());
+                panel.addView(customAccent, customAccentLp);
                 break;
             case 1:
                 addThemeChoiceGroup(panel, "背景样式",
@@ -1246,9 +1874,21 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 break;
             case 2:
                 addThemeChoiceGroup(panel, "字体大小",
-                        new String[]{"紧凑", "标准", "宽松"}, mTextSizeChoice,
+                        new String[]{"更小", "较小", "标准", "较大", "更大", "特大", "最大"}, mTextSizeChoice,
                         index -> saveThemeInt("text_size", index));
-                panel.addView(uiText("调整文字比例，改变应用内主要文字的显示大小。", 12, TXT_DIM, false));
+                panel.addView(uiText("从较小到超大调整全局文字比例，包含标题、说明、按钮及终端日志。", 12, TXT_DIM, false));
+                addThemeChoiceGroup(panel, "文字行距",
+                        new String[]{"极紧凑", "紧凑", "标准", "宽松", "极宽松"}, mLineSpacingChoice,
+                        index -> saveThemeInt("line_spacing", index));
+                panel.addView(uiText("独立控制说明文字和列表摘要的行间距。", 12, TXT_DIM, false));
+                addThemeChoiceGroup(panel, "页面左右边距",
+                        new String[]{"窄边距", "标准", "宽边距"}, mPageInsetChoice,
+                        index -> saveThemeInt("page_inset", index));
+                panel.addView(uiText("调整首页、无线调试和关于页面的内容左右留白。", 12, TXT_DIM, false));
+                addThemeChoiceGroup(panel, "图标大小",
+                        new String[]{"紧凑", "标准", "宽松"}, mIconSizeChoice,
+                        index -> saveThemeInt("icon_size", index));
+                panel.addView(uiText("调整导航、页面和菜单图标的大小。", 12, TXT_DIM, false));
                 break;
             case 3:
                 addThemeChoiceGroup(panel, "卡片圆角",
@@ -1275,6 +1915,10 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 panel.addView(uiText("设置底部导航的停靠样式和标签显示方式。", 12, TXT_DIM, false));
                 break;
             case 6:
+                addThemeChoiceGroup(panel, "动态效果",
+                        new String[]{"完整", "简化", "关闭"}, mMotionLevel,
+                        index -> saveThemeInt("motion_level", index));
+                panel.addView(uiText("简化会缩短页面过渡并移除缩放和弹跳；关闭会立即切换页面。", 12, TXT_DIM, false));
                 addThemeSwitchRow(panel, "触觉反馈",
                         "触摸导航项目时提供系统触觉反馈。", mHaptics, "haptics");
                 break;
@@ -1287,7 +1931,10 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                             .remove("theme_mode").remove("theme_color").remove("palette_style")
                             .remove("background_style").remove("text_size").remove("card_shape")
                             .remove("card_spacing").remove("floating_navigation").remove("show_all_nav_labels")
-                            .remove("compact_top_bar").remove("haptics").remove("high_contrast")
+                            .remove("compact_top_bar").remove("haptics").remove("high_contrast").remove("motion_level")
+                            .remove("icon_size").remove("custom_accent_color")
+                            .remove("line_spacing").remove("page_inset")
+                            .remove("text_size_v2").remove("line_spacing_v2")
                             .putBoolean("theme_open", true).apply();
                     recreate();
                 });
@@ -1321,17 +1968,31 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             final int index = i;
             TextView option = uiText(options[i], options.length > 3 ? 10 : 11,
                     i == selected ? 0xFF273B5B : TXT, i == selected);
+            option.setSelected(i == selected);
+            option.setContentDescription(tr(options[i]));
             option.setGravity(Gravity.CENTER);
-            option.setPadding(dp(3), dp(8), dp(3), dp(8));
+            option.setPadding(dp(4), dp(9), dp(4), dp(9));
+            option.setMinHeight(dp(48));
+            option.setMaxLines(2);
             option.setBackground(round(i == selected ? ACCENT : CARD2, 15));
-            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+            LinearLayout.LayoutParams optionLp = options.length > 4
+                    ? new LinearLayout.LayoutParams(dp(68), -2)
+                    : new LinearLayout.LayoutParams(0, -2, 1f);
             optionLp.setMargins(dp(2), 0, dp(2), 0);
             row.addView(option, optionLp);
             option.setOnClickListener(v -> listener.onSelect(index));
         }
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
         rowLp.bottomMargin = dp(7);
-        parent.addView(row, rowLp);
+        if (options.length > 4) {
+            android.widget.HorizontalScrollView horizontal = new android.widget.HorizontalScrollView(this);
+            horizontal.setHorizontalScrollBarEnabled(false);
+            horizontal.setFillViewport(false);
+            horizontal.addView(row, new android.widget.HorizontalScrollView.LayoutParams(-2, -2));
+            parent.addView(horizontal, rowLp);
+        } else {
+            parent.addView(row, rowLp);
+        }
     }
 
     private void addThemeSwitchRow(LinearLayout parent, String title, String summary,
@@ -1355,74 +2016,6 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
 '''
 s = s[:start] + new_method + helpers + s[end:]
 
-# Use a Shizuku-style guided wireless debugging flow without manual code entry.
-pair_method_old = """    private void doPair() {
-        final String port = mPairPort.getText().toString().trim();
-        final String code = mPairCode.getText().toString().trim();
-        if (port.isEmpty() || code.isEmpty()) { say("请填配对端口和 6 位码"); return; }
-        mPairSucceeded = false;
-        say("— 无线配对 —");
-        new Thread(() -> {
-            ensureAdb();
-            step(0, true, "端口 " + port);
-            String out = shOut("/data/local/tmp/adb pair 127.0.0.1:" + port + " " + code);
-            boolean paired = out != null && (out.contains("Successfully paired") || out.contains("已成功配对"));
-            step(1, paired, paired ? "已配对" : "配对失败");
-            if (!paired) { say("配对输出：" + out); return; }
-
-            String conn = shOut("/data/local/tmp/adb connect 127.0.0.1:5555");
-            boolean connected = conn != null && (conn.contains("connected") || conn.contains("already"));
-            step(2, connected, connected ? "连接成功" : "连接失败");
-
-            String id = shOut("/data/local/tmp/adb -s 127.0.0.1:5555 shell id");
-            boolean ok2 = id != null && id.contains("uid=");
-            step(3, ok2, ok2 ? "验证通过" : "验证失败");
-            if (ok2) say("adb shell: " + id.trim());
-
-            String ps = shOut("ps -A 2>/dev/null | grep -c -E 'shizuku|stellar'");
-            step(4, true, "已完成");
-            say("adb 通道可用后，可改用无线调试直接执行命令");
-        }, "pair").start();
-    }"""
-pair_method_new = """    private void doPair() {
-        startPairFlow();
-    }
-
-    private void grabPair() {
-        startPairFlow();
-    }"""
-
-
-pair_method_start = s.find("    private void doPair() {")
-pair_method_end = s.find("    private void runCmd() {", pair_method_start)
-if pair_method_start < 0 or pair_method_end < 0:
-    raise SystemExit("Could not locate doPair method boundaries")
-s = s[:pair_method_start] + pair_method_new + "\n\n" + s[pair_method_end:]
-
-adb_old = """    private void ensureAdb() {
-        if (mAdbReady) return;
-        File ext = extDir();
-        if (ext == null) { say("无目录"); return; }
-        File f = new File(ext, "adb");
-        try { if (!f.exists()) copyAsset("adb", f); } catch (Throwable t) { say("释放 adb 失败: " + t); return; }
-        sh("cp '" + f.getAbsolutePath() + "' /data/local/tmp/adb && chmod 755 /data/local/tmp/adb && /data/local/tmp/adb version");
-        mAdbReady = true;
-    }"""
-adb_new = """    private boolean ensureAdb() {\n        return ensureLocalAdb();\n    }"""
-if s.count(adb_old) != 1:
-    raise SystemExit("Could not locate ensureAdb implementation")
-s = s.replace(adb_old, adb_new, 1)
-
-quote_anchor = """    private void runCmd() {"""
-quote_method = """    private String shellQuote(String value) {
-        if (value == null) return "''";
-        return "'" + value.replace("'", "'\\\\''") + "'";
-    }
-
-"""
-if s.count(quote_anchor) != 1:
-    raise SystemExit("Could not locate runCmd for shell quoting helper")
-s = s.replace(quote_anchor, quote_method + quote_anchor, 1)
 s = s.replace(
     """        say("$ " + c);
         new Thread(() -> {
@@ -1455,18 +2048,6 @@ s = "\n".join(source_lines) + "\n"
 if "final boolean useRoot = mRootSw != null && mRootSw.isChecked();" not in s:
     raise SystemExit("Root checkbox state is not captured on the UI thread")
 
-# Pairing codes are credentials for a short-lived ADB pairing session; do not persist them in logs.
-s = s.replace(
-    'say("通知抓取: 端口=" + p + " 配对码=" + c',
-    'say("通知抓取: 端口=" + p + " 配对码=" + (c == null ? "无" : "已隐藏")',
-    1
-)
-s = s.replace(
-    'say("自动抓取: 端口=" + port + " 码=" + code);',
-    'say("自动抓取: 端口=" + port + " 配对码已隐藏");',
-    1
-)
-
 # A failed exploit must never reboot the device automatically without confirmation.
 reboot_old = """    private void scheduleReboot(String why) {
         if (mRebootPending) return;
@@ -1496,55 +2077,6 @@ if s.count(reboot_old) != 1:
     raise SystemExit("Could not locate automatic reboot implementation")
 s = s.replace(reboot_old, reboot_new, 1)
 
-# Do not include notification body in logs; it may contain the pairing code.
-grab_log_old = """        say("通知抓取: 端口=" + p + " 配对码=" + c
-            + (PairCodeListener.lastText != null ? " | " + PairCodeListener.lastText : ""));"""
-grab_log_new = """        say("通知抓取: 端口=" + p + " 配对码=" + (c == null ? "无" : "已隐藏"));"""
-if s.count(grab_log_old) == 1:
-    s = s.replace(grab_log_old, grab_log_new, 1)
-
-# Restrict notification parsing to actual wireless-debugging pairing notices.
-listener_path = Path("app/src/com/unlock/tool/PairCodeListener.java")
-if listener_path.is_file():
-    listener = listener_path.read_text(encoding="utf-8")
-    old_filter = """            boolean looksPairing = all.contains("配对") || all.contains("pair")
-                    || pkg.contains("settings") || pkg.contains("android");"""
-    new_filter = """            String lower = all.toLowerCase(java.util.Locale.ROOT);
-            boolean looksPairing = lower.contains("配对") || lower.contains("pair")
-                    || lower.contains("wireless debugging") || lower.contains("无线调试");
-            if (!looksPairing || !(pkg.startsWith("com.android.") || pkg.equals("android"))) return;"""
-    if listener.count(old_filter) != 1:
-        raise SystemExit("Could not locate broad notification pairing filter")
-    listener = listener.replace(old_filter, new_filter, 1)
-    listener = listener.replace(
-        '            lastText = all.trim();',
-        '            lastText = "无线调试配对通知";',
-        1
-    )
-    listener_path.write_text(listener, encoding="utf-8")
-    pair_start_old = """    private void startPairFlow() {
-        mPairPending = true;"""
-    pair_start_new = """    private void startPairFlow() {
-        mPairPending = true;
-        PairCodeListener.lastCode = null;
-        PairCodeListener.lastPort = null;"""
-    if s.count(pair_start_old) != 1:
-        raise SystemExit("Could not locate startPairFlow to clear stale pairing data")
-    s = s.replace(pair_start_old, pair_start_new, 1)
-else:
-    raise SystemExit("PairCodeListener.java not found after source extraction")
-
-# Remove the legacy manual port/code inputs from the pairing resume path.
-resume_old = """        if (code != null) mPairCode.setText(code);
-        if (port != null) mPairPort.setText(port);
-        say("自动抓取: 端口=" + port + " 配对码已隐藏");
-        doPair();"""
-resume_new = """        say("已从系统配对通知读取配对信息，正在自动配对");
-        doPair();"""
-if s.count(resume_old) != 1:
-    raise SystemExit("Could not locate legacy resume pairing inputs")
-s = s.replace(resume_old, resume_new, 1)
-
 # Apply dynamic spacing and typography settings to the original helper methods.
 helper_changes = [
     ("        l.setPadding(dp(18), dp(17), dp(18), dp(17));\n        l.setBackground(round(CARD, 24));",
@@ -1559,17 +2091,6 @@ for old, new in helper_changes:
         raise SystemExit("Could not locate helper setting target: " + old[:45])
     s = s.replace(old, new, 1)
 
-state_old = """            mStateLine.setText(s);
-            mStateLine.setTextColor(color);"""
-state_new = """            mStateLine.setText(s);
-            mStateLine.setTextColor(color);
-            if (mRootState != null) {
-
-            }"""
-if s.count(state_old) != 1:
-    raise SystemExit("Could not locate setState body")
-s = s.replace(state_old, state_new, 1)
-
 if s.count("private View buildUi()") != 1 or s.count("private LinearLayout card()") != 1:
     raise SystemExit("UI method boundary check failed")
 if s.count("private void selectPage(int index)") != 1:
@@ -1580,8 +2101,10 @@ if s.count("private void selectPage(int index)") != 1:
 terminal_start = new_method.index("        LinearLayout rootPage = new LinearLayout(this);")
 terminal_end = new_method.index("        LinearLayout modulePage = new LinearLayout(this);", terminal_start)
 terminal_ui = new_method[terminal_start:terminal_end]
-if "使用 Root 权限" in terminal_ui or "mRootSw = new android.widget.CheckBox(this);" in terminal_ui:
-    raise SystemExit("Terminal Root checkbox removal check failed")
+if "使用 Root 权限" not in terminal_ui or "mRootSw = new android.widget.CheckBox(this);" not in terminal_ui:
+    raise SystemExit("Terminal Root execution switch is missing")
+if "addRootSwitchRow(" in s:
+    raise SystemExit("Legacy About-page Root switch must remain removed")
 if s.count("{") != s.count("}"):
     raise SystemExit("Java brace balance check failed")
 # Route the selected command path through the active authorization method.
@@ -1769,3 +2292,70 @@ if build_path.is_file():
     print("Future-build mirror and retry settings applied.")
 else:
     raise SystemExit("build.sh not found after source extraction")
+
+# Restyle the framework ActionBar and status bar with a dedicated app theme.
+import xml.etree.ElementTree as ET
+# Keep the Android namespace prefix stable: the pairing patch appends android:* attributes.
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+manifest_path = Path("app/AndroidManifest.xml")
+if not manifest_path.is_file():
+    raise SystemExit("AndroidManifest.xml not found for ActionBar styling")
+manifest_tree = ET.parse(str(manifest_path))
+manifest_root = manifest_tree.getroot()
+android_ns = "{http://schemas.android.com/apk/res/android}"
+app_node = manifest_root.find("application")
+if app_node is None:
+    raise SystemExit("AndroidManifest.xml has no application element")
+# Preserve the existing theme as the parent when possible. The source project
+# may rely on the platform default and omit an explicit theme altogether.
+parent_theme = app_node.attrib.get(android_ns + "theme", "@android:style/Theme.Material.Light")
+if parent_theme.startswith("@style/"):
+    parent_name = parent_theme.split("/", 1)[1]
+    parent_ref = "@style/" + parent_name
+else:
+    parent_ref = parent_theme
+app_node.set(android_ns + "theme", "@style/UnlockMaterialTheme")
+manifest_tree.write(str(manifest_path), encoding="utf-8", xml_declaration=True)
+
+values_dir = Path("app/res/values")
+values_dir.mkdir(parents=True, exist_ok=True)
+styles_path = values_dir / "styles.xml"
+if styles_path.exists():
+    styles_tree = ET.parse(str(styles_path))
+    styles_root = styles_tree.getroot()
+else:
+    styles_root = ET.Element("resources")
+    styles_tree = ET.ElementTree(styles_root)
+
+def upsert_style(name, parent, items):
+    node = next((x for x in styles_root.findall("style") if x.attrib.get("name") == name), None)
+    if node is None:
+        node = ET.SubElement(styles_root, "style", {"name": name, "parent": parent})
+    else:
+        node.set("parent", parent)
+    for key, value in items:
+        item = next((x for x in node.findall("item") if x.attrib.get("name") == key), None)
+        if item is None:
+            item = ET.SubElement(node, "item", {"name": key})
+        item.text = value
+
+upsert_style("UnlockMaterialTheme", parent_ref, [
+    ("android:windowActionBar", "false"),
+    ("android:windowNoTitle", "true"),
+    ("android:actionBarStyle", "@style/UnlockMaterialActionBar"),
+    ("android:windowLightStatusBar", "true"),
+    ("android:statusBarColor", "#F1F2F8"),
+])
+upsert_style("UnlockMaterialActionBar", "@android:style/Widget.Material.Light.ActionBar", [
+    ("android:background", "#F1F2F8"),
+    ("android:titleTextStyle", "@style/UnlockMaterialActionBarTitle"),
+    ("android:elevation", "0dp"),
+    ("android:height", "64dp"),
+])
+upsert_style("UnlockMaterialActionBarTitle", "@android:style/TextAppearance.Material.Widget.ActionBar.Title", [
+    ("android:textColor", "#20232B"),
+    ("android:textSize", "20sp"),
+    ("android:fontFamily", "sans"),
+])
+styles_tree.write(str(styles_path), encoding="utf-8", xml_declaration=True)
+print("Light Material ActionBar and high-contrast status bar styling applied.")

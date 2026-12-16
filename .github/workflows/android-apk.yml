@@ -2,6 +2,9 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
@@ -51,6 +54,9 @@ jobs:
       - name: Replace notification access with pairing input notification
         run: |
           python3 scripts/patch_pair_notification.py
+      - name: Apply RE branding
+        run: |
+          python3 scripts/patch_branding.py
       - name: Build APK
         run: |
           chmod +x ./build.sh
