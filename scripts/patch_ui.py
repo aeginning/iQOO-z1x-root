@@ -1835,14 +1835,24 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             option.setMinHeight(dp(48));
             option.setMaxLines(2);
             option.setBackground(round(i == selected ? ACCENT : CARD2, 15));
-            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(0, -2, 1f);
+            LinearLayout.LayoutParams optionLp = options.length > 4
+                    ? new LinearLayout.LayoutParams(dp(68), -2)
+                    : new LinearLayout.LayoutParams(0, -2, 1f);
             optionLp.setMargins(dp(2), 0, dp(2), 0);
             row.addView(option, optionLp);
             option.setOnClickListener(v -> listener.onSelect(index));
         }
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
         rowLp.bottomMargin = dp(7);
-        parent.addView(row, rowLp);
+        if (options.length > 4) {
+            android.widget.HorizontalScrollView horizontal = new android.widget.HorizontalScrollView(this);
+            horizontal.setHorizontalScrollBarEnabled(false);
+            horizontal.setFillViewport(false);
+            horizontal.addView(row, new android.widget.HorizontalScrollView.LayoutParams(-2, -2));
+            parent.addView(horizontal, rowLp);
+        } else {
+            parent.addView(row, rowLp);
+        }
     }
 
     private void addThemeSwitchRow(LinearLayout parent, String title, String summary,
