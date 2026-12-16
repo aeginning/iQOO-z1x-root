@@ -191,7 +191,9 @@ notice_method = r'''    private void showRiskNotice() {
         dialog.show();
     }
 
-'''elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
+'''
+
+elevation_method = r'''    private void showElevationConfirmation(Runnable onConfirm) {
         android.widget.TextView body = new android.widget.TextView(this);
         body.setText(isEnglish()
                 ? "Privilege escalation is about to start. It may cause data loss, system instability, boot loops, malfunction, or an unrecoverable device. Temporary privilege escalation does not guarantee that no changes remain. Confirm that important data is backed up and that you are using a device you own or are explicitly authorized to use.\n\nRead this notice and wait 3 seconds. Press Confirm again afterward to start."
