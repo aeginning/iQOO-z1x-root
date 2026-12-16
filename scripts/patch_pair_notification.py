@@ -400,7 +400,7 @@ if "private String shellQuote(String value)" not in s:
 main.write_text(s, encoding="utf-8")
 
 # Remove all stale NotificationListenerService references.
-s = s.replace("PairCodeListener.lastPort", "null").replace("PairCodeListener.lastCode", "null")
+s = re.sub(r"PairCodeListener\\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
 main.write_text(s, encoding="utf-8")
 
@@ -465,7 +465,9 @@ main.write_text(s, encoding="utf-8")
 # Guard against regressions.
 combined = main.read_text(encoding="utf-8") + manifest.read_text(encoding="utf-8")
 for forbidden in ("PairCodeListener", "NotificationListenerService", "ACTION_NOTIFICATION_LISTENER_SETTINGS", "授予通知读取权限", "通知读取权限"):
-    if forbidden in combined: raise SystemExit("legacy notification-listener reference remains: " + forbidden)
+    if forbidden in combined:
+        lines = [line.strip() for line in combined.splitlines() if forbidden in line]
+        raise SystemExit("legacy notification-listener reference remains: " + forbidden + " :: " + " | ".join(lines[:8]))
 if "RemoteInput.Builder" not in combined or not (root / "src/com/unlock/tool/PairCodeReceiver.java").exists():
     raise SystemExit("RemoteInput notification implementation missing")
 print("RemoteInput pairing notification patch applied.")
