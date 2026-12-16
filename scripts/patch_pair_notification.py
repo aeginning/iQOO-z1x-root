@@ -82,7 +82,8 @@ replacement = r"""
                 .setCategory(android.app.Notification.CATEGORY_STATUS)
                 .setOngoing(true).setAutoCancel(false).addAction(action);
         nm.notify(PAIR_NOTIFICATION_ID, builder.build());
-        // Automatically remove the pairing-code notification after 30 seconds.
+        // Give the user enough time to switch back from Developer Options and submit the code.
+        // Keep the notification bounded so an abandoned code does not remain indefinitely.
         final long notificationToken = System.currentTimeMillis();
         getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
                 .putLong("pair_notification_token", notificationToken).apply();
@@ -94,7 +95,7 @@ replacement = r"""
                 if (manager != null) manager.cancel(PAIR_NOTIFICATION_ID);
                 prefs.edit().remove("pair_notification_token").apply();
             }
-        }, 30_000L);
+        }, 120_000L);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
@@ -557,4 +558,9 @@ if "android.permission.POST_NOTIFICATIONS" not in permission_names:
     raise SystemExit("POST_NOTIFICATIONS permission missing from final manifest")
 if len(receiver_nodes) != 1 or receiver_nodes[0].get(ANDROID + "exported") != "false":
     raise SystemExit("PairCodeReceiver manifest registration is missing or ambiguous")
+patched_main = main.read_text(encoding="utf-8")
+if "private volatile boolean mPairingInProgress;" not in patched_main:
+    raise SystemExit("Pairing concurrency guard is missing")
+if "if (!mPairingInProgress) refreshAdbShellConnection();" not in patched_main:
+    raise SystemExit("Pair reconnect guard is missing")
 print("RemoteInput pairing notification patch applied; POST_NOTIFICATIONS verified.")
