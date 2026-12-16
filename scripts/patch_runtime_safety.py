@@ -282,6 +282,7 @@ checks = (
     "private volatile boolean mCommandRunning;",
     'if (mLogFile.length() > 1024L * 1024L)',
     "private void readShizukuStream(ParcelFileDescriptor descriptor, StringBuilder output, boolean isError)",
+    r"output.append(line).append('\\n');",
     'Thread stderrReader = new Thread(',
     "super.onResume();\n        refreshPermissionStatus();",
 )
