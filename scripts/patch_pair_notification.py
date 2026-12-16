@@ -20,10 +20,6 @@ replacement = r"""
 
     private void grabPair() { startPairFlow(); }
 
-    private boolean ensureAdb() {
-        return ensureLocalAdb();
-    }
-
     private void startPairFlow() {
         getSharedPreferences(PAIR_PREFS, MODE_PRIVATE).edit()
                 .putString("pair_mode", "direct").remove(PAIR_CODE_KEY).apply();
@@ -260,7 +256,7 @@ replacement = r"""
                     postPairResultNotification(false, "本机 ADB 初始化失败：" + t + "。可切换 Shizuku 方案重试。");
                     return;
                 }
-            } else if (!ensureAdb()) {
+            } else if (!ensureLocalAdb()) {
                 postPairResultNotification(false, "Shizuku 初始化失败。请启动 Shizuku 并确认已授权，或重新开始选择本机 ADB 直连。");
                 return;
             }
