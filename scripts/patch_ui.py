@@ -699,14 +699,7 @@ new_method = r'''    private View buildUi() {
             }
         }
         mThemePage = createLanguagePage();
-        android.view.View contentRoot = findViewById(android.R.id.content);
-        if (contentRoot instanceof android.view.ViewGroup) {
-            android.view.ViewGroup host = (android.view.ViewGroup) contentRoot;
-            if (host.getChildCount() > 0 && host.getChildAt(0) instanceof android.view.ViewGroup) {
-                android.view.ViewGroup root = (android.view.ViewGroup) host.getChildAt(0);
-                root.addView(mThemePage, new android.widget.FrameLayout.LayoutParams(-1, -1));
-            }
-        }
+        attachNestedPage(mThemePage);
         animatePageIn(mThemePage);
     }
 
@@ -1392,7 +1385,26 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
             if (mPages[i].getVisibility() == View.VISIBLE) animatePageOut(mPages[i], i);
         }
         if (mNavigation != null) mNavigation.setVisibility(View.GONE);
-        if (mThemePage != null) animatePageIn(mThemePage);
+        if (mThemePage != null) {
+            android.view.ViewParent parent = mThemePage.getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) parent).removeView(mThemePage);
+            }
+        }
+        mThemePage = createThemePage();
+        attachNestedPage(mThemePage);
+        animatePageIn(mThemePage);
+    }
+
+    private void attachNestedPage(View page) {
+        android.view.View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot instanceof android.view.ViewGroup) {
+            android.view.ViewGroup host = (android.view.ViewGroup) contentRoot;
+            if (host.getChildCount() > 0 && host.getChildAt(0) instanceof android.view.ViewGroup) {
+                android.view.ViewGroup root = (android.view.ViewGroup) host.getChildAt(0);
+                root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            }
+        }
     }
 
     private void closeThemePage() {
