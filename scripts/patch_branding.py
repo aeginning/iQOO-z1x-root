@@ -56,10 +56,10 @@ if ANDROID + "roundIcon" in application.attrib:
 ET.indent(tree, space="    ")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
-icon_source = ROOT / "branding" / "re-icon.jpg"
+icon_source = ROOT / "branding" / "re-icon.png"
 if not icon_source.is_file():
-    raise SystemExit("branding/re-icon.jpg is missing")
-icon_target = APP / "res" / "drawable-nodpi" / "re_launcher.jpg"
+    raise SystemExit("branding/re-icon.png is missing")
+icon_target = APP / "res" / "drawable-nodpi" / "re_launcher.png"
 icon_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(icon_source, icon_target)
 
@@ -70,4 +70,4 @@ if check.find("application").get(ANDROID + "label") != "RE":
     raise SystemExit("App label update verification failed")
 if not icon_target.is_file():
     raise SystemExit("Launcher icon copy failed")
-print("Branding applied: label=RE package=com.qqmahua.root icon=branding/re-icon.jpg")
+print("Branding applied: label=RE package=com.qqmahua.root icon=branding/re-icon.png")
