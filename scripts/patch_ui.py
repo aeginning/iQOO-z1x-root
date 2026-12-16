@@ -183,7 +183,8 @@ notice_method = r'''    private void showRiskNotice() {
                 int dialogWidth = Math.max(dp(1), Math.min(dp(440), screenWidth - dp(48)));
                 window.setLayout(dialogWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
             }
-            android.widget.TextView title = dialog.findViewById(android.R.id.alertTitle);
+            int titleId = getResources().getIdentifier("alertTitle", "id", "android");
+            android.widget.TextView title = titleId == 0 ? null : dialog.findViewById(titleId);
             if (title != null) title.setGravity(android.view.Gravity.CENTER);
             android.widget.Button positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
             android.widget.Button negative = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
