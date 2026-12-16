@@ -150,9 +150,9 @@ s = s.replace(local_start, """            Process p = builder.start();
 checks = (
     "if (koName == null) {",
     'String completion = "__ROOT_CMD_DONE_" + requestId + "__";',
-    "enforceAdbTimeout(process, 45_000L, \\"ADB\\");",
-    "enforceAdbTimeout(p, 45_000L, \\"本机 ADB\\");",
-    "super.onResume();\\n        refreshPermissionStatus();",
+    'enforceAdbTimeout(process, 45_000L, "ADB");',
+    'enforceAdbTimeout(p, 45_000L, "本机 ADB");',
+    "super.onResume();\n        refreshPermissionStatus();",
 )
 for check in checks:
     if check not in s:
