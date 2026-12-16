@@ -139,7 +139,9 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setBackgroundColor(CARD);
         scroll.addView(body, new android.widget.ScrollView.LayoutParams(-1, -2));
-        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, dp(260)));
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int confirmationHeight = Math.min(dp(320), Math.max(dp(120), screenHeight - dp(240)));
+        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, confirmationHeight));
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle(isEnglish() ? "Pre-escalation Risk Confirmation" : "提权前风险确认")
                 .setView(scroll)
@@ -166,6 +168,7 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
                     }
                 }
             };
+            dialog.setOnDismissListener(d -> handler.removeCallbacks(countdown));
             handler.postDelayed(countdown, 1000);
             confirm.setOnClickListener(v -> {
                 dialog.dismiss();
