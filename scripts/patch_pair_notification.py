@@ -232,8 +232,6 @@ replacement = r"""
     }
 
     private String runAdbWithExitCode(String command) {
-        try { localAdbFile(); }
-        catch (Throwable t) { return "本机 ADB 初始化失败：" + t; }
         String output = runPairCommand(command + "; _adb_rc=$?; printf '\\n__ADB_EXIT_CODE__:%s\\n' \"$_adb_rc\"");
         return output == null ? "ADB 无返回内容" : output;
     }
@@ -397,8 +395,6 @@ if "private String shellQuote(String value)" not in s:
 
 """
     s = s.replace(run_anchor, helper + run_anchor, 1)
-main.write_text(s, encoding="utf-8")
-
 # Remove all stale NotificationListenerService references.
 s = re.sub(r"PairCodeListener\.[A-Za-z_][A-Za-z0-9_]*", "null", s)
 s = re.sub(r'\s*try \{ resumePairIfPending\(\); \} catch \(Throwable ignore\) \{\}', '', s)
