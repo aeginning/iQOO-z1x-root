@@ -129,9 +129,9 @@ elevation_method = r'''    private void showElevationConfirmation(Runnable onCon
         body.setText(isEnglish()
                 ? "Privilege escalation is about to start. It may cause data loss, system instability, boot loops, malfunction, or an unrecoverable device. Temporary privilege escalation does not guarantee that no changes remain. Confirm that important data is backed up and that you are using a device you own or are explicitly authorized to use.\n\nRead this notice and wait 3 seconds. Press Confirm again afterward to start."
                 : "即将开始提权。提权可能造成数据丢失、系统不稳定、无限重启、功能异常或设备无法恢复；临时提权也不保证无残留。请确认已备份重要数据，并仅在自有或明确授权的设备上操作。\n\n请完整阅读并等待 3 秒，之后再次按下“确定”才会开始提权。");
-        body.setTextSize(14);
+        body.setTextSize(14 * mTextScale);
         body.setTextColor(TXT);
-        body.setLineSpacing(dp(5), 1.0f);
+        body.setLineSpacing(dp(Math.round(5 * mLineSpacingScale)), mLineSpacingScale);
         body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
         body.setPadding(dp(18), dp(12), dp(18), dp(12));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
@@ -525,10 +525,18 @@ new_method = r'''    private View buildUi() {
         appPermissions.setOrientation(LinearLayout.VERTICAL);
         addMenuRow(appPermissions, "⬡", "Shizuku 授权", "管理提权所需的 Shizuku 运行与权限", "›", true, false,
                 v -> onChipClick());
-        addMenuRow(appPermissions, "▧", "通知读取", "用于自动读取无线调试配对码", "›", false, false,
+        addMenuRow(appPermissions, "▧", "通知权限", "用于显示无线调试配对码输入通知", "›", false, false,
                 v -> {
-                    try { startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
-                    catch (Throwable t) { toast("无法打开通知读取设置"); }
+                    try {
+                        android.content.Intent intent = new android.content.Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+                        intent.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+                        intent.putExtra("app_package", getPackageName());
+                        startActivity(intent);
+                    } catch (Throwable t) {
+                        try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + getPackageName()))); }
+                        catch (Throwable ignored) { toast("无法打开通知权限设置"); }
+                    }
                 });
         settings.addView(appPermissions, cardLp());
 
@@ -1665,7 +1673,8 @@ helpers = r'''    private TextView executionSchemeOption(String title) {
                 caption.setGravity(Gravity.CENTER);
                 tile.addView(glyph);
                 tile.addView(caption);
-                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, dp(76), 1f);
+                tile.setMinHeight(dp(76));
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
                 tileLp.setMargins(dp(3), dp(3), dp(3), dp(3));
                 row.addView(tile, tileLp);
                 mThemeCategoryTiles[index] = tile;
